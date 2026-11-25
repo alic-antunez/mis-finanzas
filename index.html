@@ -727,6 +727,27 @@ td input::placeholder{color:var(--border);}
   #page-coche .container > div,
   #page-sat .container > div{grid-template-columns:1fr!important;}
 }
+
+/* ── TDC MODULE ── */
+.tdc-filter-btn{font-size:.72rem;padding:.28rem .75rem;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .18s;}
+.tdc-filter-btn.active,.tdc-filter-btn:hover{background:var(--accent);border-color:var(--accent);color:#000;font-weight:700;}
+.tdc-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.18rem .6rem;border-radius:5px;font-size:.7rem;font-weight:700;white-space:nowrap;}
+.prog-inline-track{background:rgba(255,255,255,.08);border-radius:4px;height:5px;width:90px;overflow:hidden;display:inline-block;vertical-align:middle;}
+.prog-inline-fill{height:100%;border-radius:4px;transition:width .4s;}
+.tdc-status{display:inline-block;padding:.15rem .55rem;border-radius:5px;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;}
+.tdc-status.activa {background:rgba(16,185,129,.15);color:#10b981;}
+.tdc-status.casi   {background:rgba(245,158,11,.15);color:#f59e0b;}
+.tdc-status.pagada {background:rgba(100,116,139,.15);color:#94a3b8;}
+.tdc-status.vencida{background:rgba(239,68,68,.15);color:#ef4444;}
+#page-tdc table tbody tr{border-bottom:1px solid var(--border);transition:background .15s;}
+#page-tdc table tbody tr:hover{background:rgba(255,255,255,.03);}
+#page-tdc table tbody td{padding:.55rem .75rem;vertical-align:middle;color:var(--text);}
+#page-tdc table tfoot tr{border-top:2px solid var(--border);background:var(--surface2);}
+#page-tdc table tfoot td{padding:.6rem .75rem;font-weight:700;color:var(--text);font-size:.8rem;}
+.tdc-action-btn{background:transparent;border:none;cursor:pointer;font-size:.82rem;padding:.2rem .35rem;border-radius:4px;color:var(--muted);transition:color .15s,background .15s;}
+.tdc-action-btn:hover{background:rgba(255,255,255,.07);color:var(--text);}
+.ghost-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:.3rem .8rem;font-size:.75rem;cursor:pointer;font-family:inherit;transition:all .15s;}
+.ghost-btn:hover{border-color:var(--accent);color:var(--accent);}
 </style>
 </head>
 <body>
@@ -778,6 +799,7 @@ td input::placeholder{color:var(--border);}
       <button class="tab" onclick="switchTab('servicios',this)">🏠 Servicios</button>
       <button class="tab" onclick="switchTab('coche',this)">🚗 Coche</button>
       <button class="tab" onclick="switchTab('sat',this)">🧾 SAT</button>
+      <button class="tab" onclick="switchTab('tdc',this)">💳 TDC</button>
     </div>
   </div>
   <div class="topbar-right">
@@ -807,6 +829,10 @@ td input::placeholder{color:var(--border);}
     <div id="satCtrl" style="display:none;align-items:center;gap:.7rem;">
       <button class="upload-btn" onclick="openAddSatModal('adi')" style="background:transparent;border:1px solid var(--accent);color:var(--accent);">＋ Dec ADI</button>
       <button class="upload-btn" onclick="openAddSatModal('threadfin')" style="background:transparent;border:1px solid var(--accent4);color:var(--accent4);">＋ Dec Threadfin</button>
+    </div>
+    <!-- TDC controls -->
+    <div id="tdcCtrl" style="display:none;align-items:center;gap:.7rem;">
+      <button class="upload-btn" onclick="tdcOpenModal(null)" style="background:transparent;border:1px solid var(--accent);color:var(--accent);">＋ Nueva compra</button>
     </div>
     <!-- User -->
     <div id="userChip" style="display:none;">
@@ -1187,6 +1213,177 @@ td input::placeholder{color:var(--border);}
 </div>
 
 <!-- ══════════════════════════════
+     PAGE: TDC
+══════════════════════════════ -->
+<div class="page" id="page-tdc">
+<div class="container">
+
+  <!-- KPIs -->
+  <div class="summary-grid" style="margin-bottom:1.4rem;" id="tdcKpiRow">
+    <div class="summary-card">
+      <div class="card-label">Deuda Total</div>
+      <div class="card-value" id="tdcKpiDeuda" style="color:var(--danger);">$0</div>
+      <div class="card-sub">monto pendiente</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">Pago Mensual</div>
+      <div class="card-value" id="tdcKpiMensual" style="color:var(--accent);">$0</div>
+      <div class="card-sub">suma de mensualidades</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">Meses Prom. Rest.</div>
+      <div class="card-value" id="tdcKpiMeses" style="color:var(--accent2);">0</div>
+      <div class="card-sub">promedio restante</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">Terminan este año</div>
+      <div class="card-value" id="tdcKpiTerminan" style="color:var(--accent3);">0</div>
+      <div class="card-sub" id="tdcKpiTerminanSub">compras</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div style="display:flex;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap;align-items:center;">
+    <button class="ghost-btn tdc-filter-btn active" data-f="all"    onclick="tdcSetFilter('all',this)">Todas</button>
+    <button class="ghost-btn tdc-filter-btn"        data-f="activa"  onclick="tdcSetFilter('activa',this)">Activas</button>
+    <button class="ghost-btn tdc-filter-btn"        data-f="casi"    onclick="tdcSetFilter('casi',this)">Casi listas</button>
+    <button class="ghost-btn tdc-filter-btn"        data-f="vencida" onclick="tdcSetFilter('vencida',this)">Vencidas</button>
+    <button class="ghost-btn tdc-filter-btn"        data-f="pagada"  onclick="tdcSetFilter('pagada',this)">Pagadas</button>
+    <input style="margin-left:auto;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:.38rem .85rem;font-size:.75rem;color:var(--text);font-family:inherit;outline:none;width:180px;"
+      placeholder="Buscar..." id="tdcSearch" oninput="tdcRender()">
+  </div>
+
+  <!-- Table -->
+  <div class="panel" style="padding:0;overflow:hidden;">
+    <div style="overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:.8rem;">
+        <thead>
+          <tr style="border-bottom:2px solid var(--border);background:var(--surface2);">
+            <th style="width:3px;padding:0;"></th>
+            <th style="padding:.55rem .75rem;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Artículo</th>
+            <th style="padding:.55rem .75rem;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">TDC</th>
+            <th style="padding:.55rem .75rem;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Tienda</th>
+            <th style="padding:.55rem .75rem;text-align:right;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Total</th>
+            <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">MSI</th>
+            <th style="padding:.55rem .75rem;text-align:right;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Mensualidad</th>
+            <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Progreso</th>
+            <th style="padding:.55rem .75rem;text-align:right;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Pendiente</th>
+            <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Termina</th>
+            <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Estado</th>
+            <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;white-space:nowrap;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tdcTblBody"></tbody>
+        <tfoot id="tdcTblFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Archived -->
+  <div id="tdcArchSection" style="display:none;margin-top:1.6rem;">
+    <div style="display:flex;align-items:center;gap:.7rem;cursor:pointer;margin-bottom:.8rem;user-select:none;" onclick="tdcToggleArch()">
+      <span style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);">Archivadas</span>
+      <span id="tdcArchCount" style="background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:.1rem .45rem;font-size:.68rem;color:var(--muted);">0</span>
+      <span id="tdcArchToggle" style="font-size:.7rem;color:var(--muted);margin-left:auto;">▼</span>
+    </div>
+    <div class="panel" id="tdcArchPanel" style="display:none;padding:0;overflow:hidden;">
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:.8rem;">
+          <thead>
+            <tr style="border-bottom:2px solid var(--border);background:var(--surface2);">
+              <th style="width:3px;padding:0;"></th>
+              <th style="padding:.55rem .75rem;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Artículo</th>
+              <th style="padding:.55rem .75rem;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">TDC</th>
+              <th style="padding:.55rem .75rem;text-align:left;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Tienda</th>
+              <th style="padding:.55rem .75rem;text-align:right;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Total</th>
+              <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">MSI</th>
+              <th style="padding:.55rem .75rem;text-align:right;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Mensualidad</th>
+              <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Progreso</th>
+              <th style="padding:.55rem .75rem;text-align:right;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Pendiente</th>
+              <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Termina</th>
+              <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Estado</th>
+              <th style="padding:.55rem .75rem;text-align:center;font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tdcArchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- TDC MODAL -->
+<div class="modal-overlay" id="tdcModalOverlay" onclick="if(event.target===this)tdcCloseModal()">
+  <div class="modal" style="max-width:480px;">
+    <button class="modal-close" onclick="tdcCloseModal()">✕</button>
+    <div class="modal-title" id="tdcModalTitle">Nueva compra</div>
+    <form onsubmit="event.preventDefault();tdcSaveItem()">
+      <div class="field">
+        <label>Artículo / Descripción</label>
+        <input id="tdcFNombre" placeholder="Ej. Refri Samsung, iPhone 15..." required>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;">
+        <div class="field">
+          <label>Tarjeta (TDC)</label>
+          <select id="tdcFTdc">
+            <option value="BBVA">BBVA</option>
+            <option value="Plata">Plata</option>
+            <option value="Nu">Nu</option>
+            <option value="Citibanamex">Citibanamex</option>
+            <option value="HSBC">HSBC</option>
+            <option value="Santander">Santander</option>
+            <option value="Liverpool">Liverpool</option>
+            <option value="Otra">Otra</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Plataforma / Tienda</label>
+          <input id="tdcFTienda" placeholder="Ej. Walmart, Amazon...">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;">
+        <div class="field">
+          <label>Costo total (MXN)</label>
+          <input id="tdcFTotal" type="number" step="0.01" placeholder="0.00" required>
+        </div>
+        <div class="field">
+          <label>MSI (meses)</label>
+          <select id="tdcFMsi">
+            <option value="1">Sin MSI (1)</option>
+            <option value="3">3 meses</option>
+            <option value="6">6 meses</option>
+            <option value="9">9 meses</option>
+            <option value="12">12 meses</option>
+            <option value="18">18 meses</option>
+            <option value="24">24 meses</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;">
+        <div class="field">
+          <label>Fecha de compra</label>
+          <input id="tdcFFecha" type="date" required>
+        </div>
+        <div class="field">
+          <label>Meses ya pagados</label>
+          <input id="tdcFPagados" type="number" min="0" value="0">
+        </div>
+      </div>
+      <div class="field">
+        <label>Notas (opcional)</label>
+        <textarea id="tdcFNotas" rows="2" style="resize:vertical;" placeholder="Garantía, número de acuse, etc."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="tdcCloseModal()">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
      SCRIPTS
 ══════════════════════════════ -->
 
@@ -1384,6 +1581,7 @@ async function initAppData(){
   initServicios();
   initCoche();
   initSat();
+  initTdc();
 }
 
 // ─── Save functions (Firestore) ───
@@ -1449,10 +1647,12 @@ function switchTab(name, btn) {
   document.getElementById('svCtrl').style.display   = name === 'servicios' ? 'flex' : 'none';
   document.getElementById('coCtrl').style.display   = name === 'coche'     ? 'flex' : 'none';
   document.getElementById('satCtrl').style.display  = name === 'sat'       ? 'flex' : 'none';
+  document.getElementById('tdcCtrl').style.display  = name === 'tdc'       ? 'flex' : 'none';
   if (name === 'gastos')    { buildMonthFilter(); renderGastosAll(); }
   if (name === 'servicios') { renderServicios(); }
   if (name === 'coche')     { renderCoche(); }
   if (name === 'sat')       { renderSat(); }
+  if (name === 'tdc')       { tdcRender(); }
 }
 
 /* ══════════════════════════════
@@ -3489,6 +3689,268 @@ async function deleteSatDec(tipo, id){
   await saveSat(); renderSat(); showToast('Declaración eliminada');
 }
 
+
+/* ══════════════════════════════
+   TDC MODULE
+══════════════════════════════ */
+
+const TDC_META = {
+  'BBVA':        { color:'#60a5fa', bg:'rgba(96,165,250,.13)'  },
+  'Plata':       { color:'#94a3b8', bg:'rgba(148,163,184,.13)' },
+  'Nu':          { color:'#c084fc', bg:'rgba(192,132,252,.13)' },
+  'Citibanamex': { color:'#f87171', bg:'rgba(248,113,113,.13)' },
+  'HSBC':        { color:'#fb923c', bg:'rgba(251,146,60,.13)'  },
+  'Santander':   { color:'#f43f5e', bg:'rgba(244,63,94,.13)'   },
+  'Liverpool':   { color:'#e2e8f0', bg:'rgba(226,232,240,.13)' },
+  'Otra':        { color:'#94a3b8', bg:'rgba(148,163,184,.13)' },
+};
+
+var tdcItems    = [];
+var tdcFilter   = 'all';
+var tdcEditId   = null;
+var tdcArchOpen = false;
+
+// ── Helpers ──
+function tdcUid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function tdcFmt(n){ return '$'+Number(n).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function tdcMensualidad(it){ return it.msi>1 ? it.total/it.msi : it.total; }
+function tdcRestantes(it){ return Math.max(0, it.msi - it.pagados); }
+function tdcPendiente(it){ return tdcMensualidad(it) * tdcRestantes(it); }
+function tdcPct(it){ return it.msi>0 ? Math.min(100, Math.round(it.pagados/it.msi*100)) : 100; }
+function tdcEndYM(it){
+  if(!it.fechaCompra) return null;
+  var d = new Date(it.fechaCompra); d.setMonth(d.getMonth()+it.msi);
+  return d.toISOString().slice(0,7);
+}
+function tdcEndLabel(it){
+  if(!it.fechaCompra) return '—';
+  var d = new Date(it.fechaCompra); d.setMonth(d.getMonth()+it.msi);
+  return d.toLocaleDateString('es-MX',{month:'short',year:'numeric'});
+}
+function tdcStatusOf(it){
+  var r = tdcRestantes(it);
+  if(r===0) return 'pagada';
+  var end = tdcEndYM(it);
+  if(end && end < new Date().toISOString().slice(0,7)) return 'vencida';
+  if(tdcPct(it)>=75) return 'casi';
+  return 'activa';
+}
+
+// ── Firestore ──
+async function tdcLoad(){
+  if(!currentUser) return;
+  var doc = await fsGet('tdc','items');
+  if(doc && Array.isArray(doc.list)) tdcItems = doc.list;
+}
+async function tdcSave(){
+  if(!currentUser) return;
+  await fsSet('tdc','items',{list: tdcItems});
+}
+
+// ── Init ──
+async function initTdc(){
+  await tdcLoad();
+}
+
+// ── Filter ──
+function tdcSetFilter(f, btn){
+  tdcFilter = f;
+  document.querySelectorAll('.tdc-filter-btn').forEach(function(b){ b.classList.remove('active'); });
+  if(btn) btn.classList.add('active');
+  tdcRender();
+}
+
+// ── Archive toggle ──
+function tdcToggleArch(){
+  tdcArchOpen = !tdcArchOpen;
+  var panel = document.getElementById('tdcArchPanel');
+  var arrow = document.getElementById('tdcArchToggle');
+  panel.style.display = tdcArchOpen ? 'block' : 'none';
+  arrow.textContent = tdcArchOpen ? '▲' : '▼';
+}
+
+// ── Row HTML ──
+function tdcRowHTML(it, archived){
+  var meta   = TDC_META[it.tdc] || TDC_META['Otra'];
+  var pct    = tdcPct(it);
+  var status = tdcStatusOf(it);
+  var fillColor = status==='vencida'?'#ef4444': status==='casi'?'#f59e0b': status==='pagada'?'#64748b':'#10b981';
+  var actBtns = archived
+    ? '<button class="tdc-action-btn" title="Desarchivar" onclick="tdcUnarchive(\''+it.id+'\')">↩</button>'
+      +'<button class="tdc-action-btn" title="Eliminar" onclick="tdcDeleteItem(\''+it.id+'\',true)" style="color:#ef4444;">🗑</button>'
+    : '<button class="tdc-action-btn" title="Editar" onclick="tdcOpenModal(\''+it.id+'\')">✏️</button>'
+      +'<button class="tdc-action-btn" title="Archivar" onclick="tdcArchive(\''+it.id+'\')">📦</button>'
+      +'<button class="tdc-action-btn" title="Eliminar" onclick="tdcDeleteItem(\''+it.id+'\',false)" style="color:#ef4444;">🗑</button>';
+  return '<tr>'
+    +'<td style="width:3px;padding:0;"><div style="width:3px;height:100%;min-height:48px;background:'+meta.color+';border-radius:2px 0 0 2px;"></div></td>'
+    +'<td><div style="font-weight:600;font-size:.82rem;">'+escHtml(it.nombre)+'</div>'+(it.notas?'<div style="font-size:.68rem;color:var(--muted);">'+escHtml(it.notas)+'</div>':'')+'</td>'
+    +'<td><span class="tdc-chip" style="background:'+meta.bg+';color:'+meta.color+';">'+escHtml(it.tdc)+'</span></td>'
+    +'<td style="color:var(--muted);font-size:.78rem;">'+escHtml(it.tienda||'—')+'</td>'
+    +'<td style="text-align:right;font-weight:600;">'+tdcFmt(it.total)+'</td>'
+    +'<td style="text-align:center;color:var(--muted);">'+it.msi+'</td>'
+    +'<td style="text-align:right;">'+tdcFmt(tdcMensualidad(it))+'</td>'
+    +'<td style="text-align:center;white-space:nowrap;">'
+      +'<div class="prog-inline-track"><div class="prog-inline-fill" style="width:'+pct+'%;background:'+fillColor+';"></div></div>'
+      +' <span style="font-size:.7rem;color:var(--muted);">'+pct+'%</span>'
+    +'</td>'
+    +'<td style="text-align:right;color:'+(tdcRestantes(it)===0?'var(--muted)':'var(--danger)')+';">'+tdcFmt(tdcPendiente(it))+'</td>'
+    +'<td style="text-align:center;font-size:.75rem;color:var(--muted);">'+tdcEndLabel(it)+'</td>'
+    +'<td style="text-align:center;"><span class="tdc-status '+status+'">'+status+'</span></td>'
+    +'<td style="text-align:center;white-space:nowrap;">'+actBtns+'</td>'
+    +'</tr>';
+}
+
+function escHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── Render ──
+function tdcRender(){
+  var search = (document.getElementById('tdcSearch')||{value:''}).value.toLowerCase();
+  var active = tdcItems.filter(function(it){ return !it.archived; });
+  var arch   = tdcItems.filter(function(it){ return  it.archived; });
+
+  // Apply filter
+  var visible = active.filter(function(it){
+    if(tdcFilter !== 'all' && tdcStatusOf(it) !== tdcFilter) return false;
+    if(search && !it.nombre.toLowerCase().includes(search) && !(it.tienda||'').toLowerCase().includes(search) && !it.tdc.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  // Body
+  var body = document.getElementById('tdcTblBody');
+  if(!body) return;
+  if(visible.length===0){
+    body.innerHTML = '<tr><td colspan="12" style="text-align:center;padding:2rem;color:var(--muted);font-size:.82rem;">Sin compras'+( tdcFilter!=='all'?' en esta categoría':'')+'. Usa "+ Nueva compra" para agregar.</td></tr>';
+  } else {
+    body.innerHTML = visible.map(function(it){ return tdcRowHTML(it,false); }).join('');
+  }
+
+  // Foot totals
+  var foot = document.getElementById('tdcTblFoot');
+  if(visible.length>0){
+    var totTotal   = visible.reduce(function(s,it){ return s+it.total; },0);
+    var totMensual = visible.reduce(function(s,it){ return s+tdcMensualidad(it); },0);
+    var totPend    = visible.reduce(function(s,it){ return s+tdcPendiente(it); },0);
+    foot.innerHTML = '<tr>'
+      +'<td></td><td style="color:var(--muted);font-size:.72rem;">'+visible.length+' compra(s)</td>'
+      +'<td></td><td></td>'
+      +'<td style="text-align:right;">'+tdcFmt(totTotal)+'</td>'
+      +'<td></td>'
+      +'<td style="text-align:right;">'+tdcFmt(totMensual)+'</td>'
+      +'<td></td>'
+      +'<td style="text-align:right;color:var(--danger);">'+tdcFmt(totPend)+'</td>'
+      +'<td colspan="3"></td>'
+      +'</tr>';
+  } else { foot.innerHTML=''; }
+
+  // KPIs (always from all active)
+  tdcRenderKPIs(active);
+
+  // Archived section
+  var archSec = document.getElementById('tdcArchSection');
+  var archCnt = document.getElementById('tdcArchCount');
+  var archBody= document.getElementById('tdcArchBody');
+  if(arch.length>0){
+    archSec.style.display='block';
+    archCnt.textContent = arch.length;
+    archBody.innerHTML  = arch.map(function(it){ return tdcRowHTML(it,true); }).join('');
+  } else {
+    archSec.style.display='none';
+  }
+}
+
+function tdcRenderKPIs(active){
+  var activos = active.filter(function(it){ return tdcStatusOf(it)!=='pagada'; });
+  var deuda   = activos.reduce(function(s,it){ return s+tdcPendiente(it); },0);
+  var mensual = activos.reduce(function(s,it){ return s+tdcMensualidad(it); },0);
+  var thisYear= new Date().getFullYear().toString();
+  var termThis= active.filter(function(it){
+    var ym = tdcEndYM(it); return ym && ym.startsWith(thisYear);
+  }).length;
+  var prom = activos.length>0 ? Math.round(activos.reduce(function(s,it){ return s+tdcRestantes(it); },0)/activos.length) : 0;
+  var kd=document.getElementById('tdcKpiDeuda');  if(kd) kd.textContent=tdcFmt(deuda);
+  var km=document.getElementById('tdcKpiMensual');if(km) km.textContent=tdcFmt(mensual);
+  var kp=document.getElementById('tdcKpiMeses');  if(kp) kp.textContent=prom;
+  var kt=document.getElementById('tdcKpiTerminan');if(kt) kt.textContent=termThis;
+}
+
+// ── Modal ──
+function tdcOpenModal(id){
+  tdcEditId = id;
+  var modal = document.getElementById('tdcModalOverlay');
+  var title = document.getElementById('tdcModalTitle');
+  if(id){
+    var it = tdcItems.find(function(x){ return x.id===id; });
+    if(!it) return;
+    title.textContent = 'Editar compra';
+    document.getElementById('tdcFNombre').value  = it.nombre;
+    document.getElementById('tdcFTdc').value     = it.tdc;
+    document.getElementById('tdcFTienda').value  = it.tienda||'';
+    document.getElementById('tdcFTotal').value   = it.total;
+    document.getElementById('tdcFMsi').value     = it.msi;
+    document.getElementById('tdcFFecha').value   = it.fechaCompra||'';
+    document.getElementById('tdcFPagados').value = it.pagados;
+    document.getElementById('tdcFNotas').value   = it.notas||'';
+  } else {
+    title.textContent = 'Nueva compra';
+    document.getElementById('tdcFNombre').value  = '';
+    document.getElementById('tdcFTdc').value     = 'BBVA';
+    document.getElementById('tdcFTienda').value  = '';
+    document.getElementById('tdcFTotal').value   = '';
+    document.getElementById('tdcFMsi').value     = '12';
+    document.getElementById('tdcFFecha').value   = new Date().toISOString().slice(0,10);
+    document.getElementById('tdcFPagados').value = '0';
+    document.getElementById('tdcFNotas').value   = '';
+  }
+  modal.style.display='flex';
+  setTimeout(function(){ document.getElementById('tdcFNombre').focus(); },80);
+}
+
+function tdcCloseModal(){
+  document.getElementById('tdcModalOverlay').style.display='none';
+  tdcEditId=null;
+}
+
+async function tdcSaveItem(){
+  var nombre  = document.getElementById('tdcFNombre').value.trim();
+  var tdc     = document.getElementById('tdcFTdc').value;
+  var tienda  = document.getElementById('tdcFTienda').value.trim();
+  var total   = parseFloat(document.getElementById('tdcFTotal').value)||0;
+  var msi     = parseInt(document.getElementById('tdcFMsi').value)||1;
+  var fecha   = document.getElementById('tdcFFecha').value;
+  var pagados = Math.min(msi, Math.max(0, parseInt(document.getElementById('tdcFPagados').value)||0));
+  var notas   = document.getElementById('tdcFNotas').value.trim();
+  if(!nombre||total<=0){ showToast('Completa los campos requeridos','warn'); return; }
+  if(tdcEditId){
+    var idx = tdcItems.findIndex(function(x){ return x.id===tdcEditId; });
+    if(idx>=0) tdcItems[idx] = Object.assign(tdcItems[idx],{nombre,tdc,tienda,total,msi,fechaCompra:fecha,pagados,notas});
+  } else {
+    tdcItems.push({id:tdcUid(),nombre,tdc,tienda,total,msi,fechaCompra:fecha,pagados,notas,archived:false});
+  }
+  await tdcSave();
+  tdcCloseModal();
+  tdcRender();
+  showToast(tdcEditId?'Compra actualizada':'Compra guardada');
+}
+
+async function tdcDeleteItem(id, fromArch){
+  if(!confirm('¿Eliminar esta compra permanentemente?')) return;
+  tdcItems = tdcItems.filter(function(x){ return x.id!==id; });
+  await tdcSave(); tdcRender(); showToast('Compra eliminada');
+}
+
+async function tdcArchive(id){
+  var it = tdcItems.find(function(x){ return x.id===id; });
+  if(!it) return;
+  it.archived=true;
+  await tdcSave(); tdcRender(); showToast('Compra archivada');
+}
+
+async function tdcUnarchive(id){
+  var it = tdcItems.find(function(x){ return x.id===id; });
+  if(!it) return;
+  it.archived=false;
+  await tdcSave(); tdcRender(); showToast('Compra restaurada');
+}
 
 
 </script>
