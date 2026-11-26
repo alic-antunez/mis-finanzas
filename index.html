@@ -127,7 +127,7 @@ body::before{position:fixed;}
 .page.active{display:block;}
 
 /* ── CONTAINER ── */
-.container{max-width:1300px;margin:0 auto;padding:1.8rem;}
+.container{max-width:1300px;margin:0 auto;padding:1.8rem;overflow-x:hidden;}
 
 /* ══════════════════════════════════════
    SHARED COMPONENTS
@@ -223,7 +223,7 @@ body::before{position:fixed;}
 .growth-up{background:rgba(16,185,129,.15);color:var(--accent3);}
 .growth-down{background:rgba(239,68,68,.15);color:var(--danger);}
 
-.sav-main{display:grid;grid-template-columns:1fr 380px;gap:1.5rem;margin-bottom:2rem;}
+.sav-main{display:grid;grid-template-columns:1fr minmax(280px,340px);gap:1.5rem;margin-bottom:2rem;}
 .sav-bottom{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;}
 
 /* ahorros table */
@@ -352,7 +352,7 @@ td input::placeholder{color:var(--border);}
 .kpi-value{font-size:1.7rem;font-weight:800;letter-spacing:-.02em;line-height:1;}
 .kpi-sub{font-size:.74rem;color:var(--muted);margin-top:.4rem;}
 
-.gas-main{display:grid;grid-template-columns:1fr 320px;gap:1.5rem;margin-bottom:1.5rem;}
+.gas-main{display:grid;grid-template-columns:1fr minmax(260px,320px);gap:1.5rem;margin-bottom:1.5rem;}
 .gas-bottom{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem;margin-bottom:1.5rem;}
 .chart-wrap{position:relative;height:230px;}
 
@@ -1429,7 +1429,7 @@ td input::placeholder{color:var(--border);}
 <div class="container">
 
   <!-- KPIs -->
-  <div class="summary-grid" style="margin-bottom:1.4rem;" id="bgtKpiRow">
+  <div class="summary-grid" style="margin-bottom:1.4rem;">
     <div class="summary-card">
       <div class="summary-label">✅ Bajo control</div>
       <div class="summary-value" id="bgtOk" style="color:var(--accent3);">—</div>
@@ -1448,34 +1448,17 @@ td input::placeholder{color:var(--border);}
     </div>
   </div>
 
-  <!-- Month nav -->
-  <div style="display:flex;align-items:center;gap:.7rem;margin-bottom:1.2rem;">
-    <button onclick="bgtMonthShift(-1)" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:.3rem .7rem;color:var(--text);cursor:pointer;font-size:1rem;">‹</button>
-    <span id="bgtMonthLabel" style="font-weight:600;min-width:110px;text-align:center;"></span>
-    <button onclick="bgtMonthShift(1)" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:.3rem .7rem;color:var(--text);cursor:pointer;font-size:1rem;">›</button>
-    <span style="color:var(--muted);font-size:.78rem;margin-left:.5rem;">Haz clic en el límite para editarlo</span>
-  </div>
+  <!-- hint -->
+  <div style="color:var(--muted);font-size:.78rem;margin-bottom:1rem;">Edita el <strong style="color:var(--text);">Límite/Mes</strong> directamente en la tabla. Los meses muestran el gasto real.</div>
 
-  <!-- Budget Allocation Widget -->
-  <div class="panel" id="bgtBarsPanel" style="margin-bottom:1.2rem;padding:1.1rem 1.3rem;">
-    <div style="font-size:.8rem;font-weight:600;color:var(--muted);letter-spacing:.06em;margin-bottom:1rem;">ASIGNACIÓN DE PRESUPUESTO</div>
-    <div id="bgtBarsContainer" style="display:flex;flex-direction:column;gap:.75rem;"></div>
-  </div>
-
-  <!-- Table -->
+  <!-- Multi-month table -->
   <div class="panel" style="padding:0;overflow:hidden;">
-    <table style="width:100%;border-collapse:collapse;">
-      <thead>
-        <tr style="background:var(--surface2);border-bottom:1px solid var(--border);">
-          <th style="text-align:left;padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;">SUBCATEGORÍA</th>
-          <th style="text-align:right;padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;">LÍMITE/MES</th>
-          <th style="text-align:right;padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;">GASTADO</th>
-          <th style="text-align:right;padding:.6rem .5rem;font-size:.75rem;color:var(--muted);font-weight:600;">%</th>
-          <th style="padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;text-align:center;">STATUS</th>
-        </tr>
-      </thead>
-      <tbody id="bgtTableBody"></tbody>
-    </table>
+    <div style="overflow-x:auto;">
+      <table id="bgtMultiTable" style="width:100%;border-collapse:collapse;min-width:600px;">
+        <thead id="bgtMultiHead"></thead>
+        <tbody id="bgtMultiBody"></tbody>
+      </table>
+    </div>
   </div>
 
 </div>
@@ -1827,7 +1810,7 @@ function switchTab(name, btn) {
   if (name === 'coche')        { renderCoche(); }
   if (name === 'sat')          { renderSat(); }
   if (name === 'tdc')          { tdcRender(); }
-  if (name === 'presupuesto')  { renderPresupuesto(); }
+  if (name === 'presupuesto')  { if(allData && allData.length) renderPresupuesto(); else setTimeout(renderPresupuesto,800); }
 }
 
 /* ══════════════════════════════
@@ -3686,9 +3669,6 @@ async function migrarSubcats(){
 /* ══════════════════════════════════════════════════════════
    PRESUPUESTO MODULE
 ══════════════════════════════════════════════════════════ */
-var bgtActiveYM = (function(){
-  var n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');
-})();
 var bgtLimits = {}; // { subcat: monto }
 
 async function loadBgtLimits(){
@@ -3705,22 +3685,24 @@ async function saveBgtLimit(subcat, monto){
   await db.collection('users').doc(currentUser.uid).collection('config').doc('presupuesto').set({limits: bgtLimits});
 }
 
-function bgtMonthShift(delta){
-  var parts = bgtActiveYM.split('-');
-  var d = new Date(parseInt(parts[0]), parseInt(parts[1])-1+delta, 1);
-  bgtActiveYM = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-  renderPresupuesto();
+// helpers
+function bgtDateToYM(d){
+  if(!d) return '';
+  if(typeof d.toDate === 'function') d = d.toDate();
+  if(d instanceof Date) return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  return String(d).substring(0,7);
 }
 
-function bgtSpentBySubcat(){
+function bgtSpentAllMonths(){
+  // returns { ym: { subcat: amount } }
   var result = {};
   (allData||[]).forEach(function(r){
     if(r.tipo==='Ingreso') return;
-    var dateStr = r.date && r.date.toDate ? r.date.toDate().toISOString() : (r.date||'');
-    var ym = String(dateStr).substring(0,7);
-    if(ym !== bgtActiveYM) return;
+    var ym = bgtDateToYM(r.date);
+    if(!ym) return;
+    if(!result[ym]) result[ym] = {};
     var sub = r.subcat||'(sin subcat)';
-    result[sub] = (result[sub]||0) + (r.monto||0);
+    result[ym][sub] = (result[ym][sub]||0) + (r.monto||0);
   });
   return result;
 }
@@ -3731,94 +3713,118 @@ function bgtStatus(pct){
   return              {label:'✅ Bajo control', color:'var(--accent3)', cls:'ok'};
 }
 
+var BGT_MES_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
 function renderPresupuesto(){
-  // Month label
-  var parts = bgtActiveYM.split('-');
-  var mNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  document.getElementById('bgtMonthLabel').textContent = mNames[parseInt(parts[1])-1]+' '+parts[0];
+  var spentAll = bgtSpentAllMonths();
 
-  var spent = bgtSpentBySubcat();
-  // All subcats: union of subcats with spending this month + subcats with limits
-  var allSubs = new Set([...Object.keys(spent), ...Object.keys(bgtLimits)]);
-  var sorted = [...allSubs].filter(s=>s!=='(sin subcat)').sort(function(a,b){
-    // Sort: over first, then warn, then ok, then no limit
-    var pctA = bgtLimits[a] ? (spent[a]||0)/bgtLimits[a]*100 : -1;
-    var pctB = bgtLimits[b] ? (spent[b]||0)/bgtLimits[b]*100 : -1;
-    return pctB - pctA;
-  });
+  // All months that appear in data, sorted
+  var allYMs = Object.keys(spentAll).sort();
 
-  var cntOk=0, cntWarn=0, cntOver=0, cntNone=0;
-  var rows = sorted.map(function(sub){
+  // All subcats: union of subcats with any spending + subcats with limits
+  var subSet = new Set(Object.keys(bgtLimits));
+  allYMs.forEach(function(ym){ Object.keys(spentAll[ym]).forEach(function(s){ if(s!=='(sin subcat)') subSet.add(s); }); });
+  var allSubs = [...subSet].sort();
+
+  // Current month for status KPIs (latest month in data or today)
+  var now = new Date();
+  var curYM = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  var curSpent = spentAll[curYM] || {};
+
+  // KPIs based on current month
+  var cntOk=0,cntWarn=0,cntOver=0,cntNone=0;
+  allSubs.forEach(function(sub){
     var lim = bgtLimits[sub];
-    var gas = spent[sub]||0;
-    var pct = lim ? Math.round(gas/lim*100) : null;
-    var st = lim ? bgtStatus(pct) : null;
-    if(!lim) cntNone++;
-    else if(st.cls==='over') cntOver++;
-    else if(st.cls==='warn') cntWarn++;
+    if(!lim){ cntNone++; return; }
+    var pct = (curSpent[sub]||0)/lim*100;
+    if(pct>=100) cntOver++;
+    else if(pct>=80) cntWarn++;
     else cntOk++;
-
-    var barW = lim ? Math.min(pct,100) : 0;
-    var barColor = lim ? (pct>=100?'var(--danger)':pct>=80?'var(--accent)':'var(--accent3)') : 'var(--border)';
-
-    return `<tr style="border-bottom:1px solid var(--border);transition:background .15s;" onmouseover="this.style.background='rgba(255,255,255,.025)'" onmouseout="this.style.background=''">
-      <td style="padding:.6rem 1rem;font-weight:500;">${sub}</td>
-      <td style="padding:.6rem 1rem;text-align:right;">
-        <input type="number" min="0" step="100"
-          value="${lim||''}"
-          placeholder="—"
-          style="width:90px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.25rem .5rem;color:var(--text);font-size:.82rem;text-align:right;font-family:'Roboto',sans-serif;"
-          onchange="bgtSetLimit('${sub}',this.value)"
-          title="Editar límite mensual">
-      </td>
-      <td style="padding:.6rem 1rem;text-align:right;color:${gas>0?'var(--expense)':'var(--muted)'};">${gas>0?'$'+gas.toLocaleString('es-MX',{minimumFractionDigits:0,maximumFractionDigits:0}):'—'}</td>
-      <td style="padding:.6rem .5rem;text-align:right;">
-        ${lim ? `<div style="display:flex;align-items:center;gap:.4rem;justify-content:flex-end;">
-          <div style="width:60px;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;">
-            <div style="width:${barW}%;height:100%;background:${barColor};border-radius:3px;transition:width .3s;"></div>
-          </div>
-          <span style="font-size:.78rem;color:${barColor};min-width:30px;">${pct}%</span>
-        </div>` : '<span style="color:var(--muted);font-size:.78rem;">—</span>'}
-      </td>
-      <td style="padding:.6rem 1rem;text-align:center;">
-        ${lim ? `<span style="font-size:.75rem;font-weight:600;color:${st.color};">${st.label}</span>` : '<span style="font-size:.75rem;color:var(--muted);">Sin límite</span>'}
-      </td>
-    </tr>`;
-  }).join('');
-
-  document.getElementById('bgtTableBody').innerHTML = rows||'<tr><td colspan="5" style="padding:2rem;text-align:center;color:var(--muted);">Sin gastos en este mes</td></tr>';
+  });
   document.getElementById('bgtOk').textContent   = cntOk;
   document.getElementById('bgtWarn').textContent  = cntWarn;
   document.getElementById('bgtOver').textContent  = cntOver;
   document.getElementById('bgtNone').textContent  = cntNone;
 
-  // Budget allocation bars widget — only subcats with a limit set
-  var barsContainer = document.getElementById('bgtBarsContainer');
-  var withLimit = sorted.filter(function(s){ return !!bgtLimits[s]; });
-  if(!withLimit.length){
-    barsContainer.innerHTML = '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:.5rem 0;">Establece límites en la tabla de abajo para ver las barras aquí.</div>';
-    document.getElementById('bgtBarsPanel').style.display = '';
-  } else {
-    var barItems = withLimit.map(function(sub){
-      var lim = bgtLimits[sub];
-      var gas = spent[sub]||0;
-      var pct = Math.round(gas/lim*100);
-      var barW = Math.min(pct,100);
-      var barColor = pct>=100 ? 'var(--danger)' : pct>=80 ? 'var(--accent)' : 'var(--accent2)';
-      var pctLabel = pct+'%';
-      return `<div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.3rem;">
-          <span style="font-size:.85rem;font-weight:500;">${sub}</span>
-          <span style="font-size:.82rem;font-weight:600;color:${barColor};">${pctLabel}</span>
-        </div>
-        <div style="height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;">
-          <div style="width:${barW}%;height:100%;background:${barColor};border-radius:4px;transition:width .4s ease;"></div>
-        </div>
-      </div>`;
-    });
-    barsContainer.innerHTML = barItems.join('');
-    document.getElementById('bgtBarsPanel').style.display = '';
+  // Build header: SUBCATEGORÍA | LÍMITE/MES | [months...] | PROM | STATUS
+  var th = `<tr style="background:var(--surface2);border-bottom:2px solid var(--border);">
+    <th style="text-align:left;padding:.55rem 1rem;font-size:.72rem;color:var(--muted);font-weight:600;white-space:nowrap;">SUBCATEGORÍA</th>
+    <th style="text-align:right;padding:.55rem .7rem;font-size:.72rem;color:var(--muted);font-weight:600;white-space:nowrap;">LÍMITE/MES</th>`;
+  allYMs.forEach(function(ym){
+    var parts=ym.split('-');
+    var label=BGT_MES_SHORT[parseInt(parts[1])-1];
+    var isCur = ym===curYM;
+    th += `<th style="text-align:right;padding:.55rem .6rem;font-size:.72rem;color:${isCur?'var(--accent)':'var(--muted)'};font-weight:600;white-space:nowrap;">${label}</th>`;
+  });
+  th += `<th style="text-align:right;padding:.55rem .7rem;font-size:.72rem;color:var(--muted);font-weight:600;">PROM</th>
+    <th style="text-align:center;padding:.55rem 1rem;font-size:.72rem;color:var(--muted);font-weight:600;">STATUS</th>
+  </tr>`;
+  document.getElementById('bgtMultiHead').innerHTML = th;
+
+  // Build rows
+  if(!allSubs.length){
+    document.getElementById('bgtMultiBody').innerHTML = `<tr><td colspan="${4+allYMs.length}" style="padding:2rem;text-align:center;color:var(--muted);">Sin gastos registrados</td></tr>`;
+    return;
   }
+
+  var rows = allSubs.map(function(sub){
+    var lim = bgtLimits[sub];
+    // months with data for this sub
+    var monthAmounts = allYMs.map(function(ym){ return spentAll[ym]&&spentAll[ym][sub] ? spentAll[ym][sub] : 0; });
+    var monthsWithData = monthAmounts.filter(function(a){return a>0;}).length;
+    var total = monthAmounts.reduce(function(s,a){return s+a;},0);
+    var avg = monthsWithData ? Math.round(total/monthsWithData) : 0;
+
+    // current month status
+    var curAmt = curSpent[sub]||0;
+    var pct = lim ? Math.round(curAmt/lim*100) : null;
+    var st = lim && pct!==null ? bgtStatus(pct) : null;
+
+    var fmt = function(n){ return n>0 ? '$'+n.toLocaleString('es-MX',{minimumFractionDigits:0,maximumFractionDigits:0}) : '<span style="color:var(--border);">—</span>'; };
+
+    var monthCells = allYMs.map(function(ym, i){
+      var amt = monthAmounts[i];
+      var isCur = ym===curYM;
+      var color = 'var(--text)';
+      if(isCur && lim){
+        var p = amt/lim*100;
+        color = p>=100?'var(--danger)':p>=80?'var(--accent)':'var(--accent3)';
+      } else if(!isCur && amt>0){
+        color = 'var(--muted)';
+      }
+      return `<td style="padding:.5rem .6rem;text-align:right;font-size:.82rem;color:${color};">${fmt(amt)}</td>`;
+    }).join('');
+
+    // bar for current month
+    var barHtml = '';
+    if(lim && pct!==null){
+      var bw = Math.min(pct,100);
+      var bc = pct>=100?'var(--danger)':pct>=80?'var(--accent)':'var(--accent3)';
+      barHtml = `<div style="display:flex;align-items:center;gap:.35rem;">
+        <div style="flex:1;min-width:50px;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;">
+          <div style="width:${bw}%;height:100%;background:${bc};border-radius:3px;"></div>
+        </div>
+        <span style="font-size:.72rem;color:${bc};min-width:28px;">${pct}%</span>
+      </div>`;
+    }
+
+    return `<tr style="border-bottom:1px solid var(--border);transition:background .15s;" onmouseover="this.style.background='rgba(255,255,255,.025)'" onmouseout="this.style.background=''">
+      <td style="padding:.5rem 1rem;font-weight:500;font-size:.85rem;white-space:nowrap;">${sub}</td>
+      <td style="padding:.5rem .7rem;text-align:right;">
+        <input type="number" min="0" step="100"
+          value="${lim||''}" placeholder="—"
+          style="width:80px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.2rem .4rem;color:var(--text);font-size:.8rem;text-align:right;font-family:'Roboto',sans-serif;"
+          onchange="bgtSetLimit('${sub}',this.value)" title="Editar límite mensual">
+      </td>
+      ${monthCells}
+      <td style="padding:.5rem .7rem;text-align:right;font-size:.82rem;color:var(--muted);">${avg>0?fmt(avg):'—'}</td>
+      <td style="padding:.5rem 1rem;text-align:center;min-width:140px;">
+        ${st ? `<div>${barHtml}<span style="font-size:.72rem;font-weight:600;color:${st.color};">${st.label}</span></div>` : '<span style="font-size:.72rem;color:var(--muted);">Sin límite</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('bgtMultiBody').innerHTML = rows;
 }
 
 async function bgtSetLimit(subcat, val){
