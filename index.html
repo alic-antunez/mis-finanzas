@@ -223,7 +223,7 @@ body::before{position:fixed;}
 .growth-up{background:rgba(16,185,129,.15);color:var(--accent3);}
 .growth-down{background:rgba(239,68,68,.15);color:var(--danger);}
 
-.sav-main{display:grid;grid-template-columns:1fr minmax(280px,340px);gap:1.5rem;margin-bottom:2rem;}
+.sav-main{display:grid;grid-template-columns:1fr 300px;gap:1.5rem;margin-bottom:2rem;align-items:start;}
 .sav-bottom{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;}
 
 /* ahorros table */
@@ -352,7 +352,7 @@ td input::placeholder{color:var(--border);}
 .kpi-value{font-size:1.7rem;font-weight:800;letter-spacing:-.02em;line-height:1;}
 .kpi-sub{font-size:.74rem;color:var(--muted);margin-top:.4rem;}
 
-.gas-main{display:grid;grid-template-columns:1fr minmax(260px,320px);gap:1.5rem;margin-bottom:1.5rem;}
+.gas-main{display:grid;grid-template-columns:1fr 280px;gap:1.5rem;margin-bottom:1.5rem;align-items:start;}
 .gas-bottom{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem;margin-bottom:1.5rem;}
 .chart-wrap{position:relative;height:230px;}
 
@@ -895,7 +895,7 @@ td input::placeholder{color:var(--border);}
   <div class="summary-grid" id="summaryCards"></div>
 
   <div class="sav-main">
-    <div class="panel">
+    <div class="panel" style="min-width:0;overflow:hidden;">
       <div class="panel-title">Registro Mensual</div>
       <div class="table-wrap">
         <table>
@@ -904,7 +904,7 @@ td input::placeholder{color:var(--border);}
         </table>
       </div>
     </div>
-    <div style="display:flex;flex-direction:column;gap:1.5rem;">
+    <div style="display:flex;flex-direction:column;gap:1.5rem;min-width:0;">
       <div class="panel">
         <div class="panel-title">Distribución Actual</div>
         <div class="fintech-list" id="fintechList"></div>
@@ -1075,10 +1075,10 @@ td input::placeholder{color:var(--border);}
     </div>
   </div>
 
-  <div class="gas-bottom" style="grid-template-columns:1fr 1fr;">
-    <div class="panel">
+  <div class="gas-bottom" style="grid-template-columns:1fr 1fr;align-items:start;">
+    <div class="panel" style="display:flex;flex-direction:column;">
       <div class="panel-title">Subcategorías</div>
-      <div id="subCatContent"><p style="color:var(--muted);font-size:.8rem">—</p></div>
+      <div id="subCatContent" style="overflow-y:auto;max-height:420px;"><p style="color:var(--muted);font-size:.8rem">—</p></div>
     </div>
     <div class="panel">
       <div class="panel-title">Ingresos por Fuente</div>
@@ -1448,8 +1448,17 @@ td input::placeholder{color:var(--border);}
     </div>
   </div>
 
-  <!-- hint -->
-  <div style="color:var(--muted);font-size:.78rem;margin-bottom:1rem;">Edita el <strong style="color:var(--text);">Límite/Mes</strong> directamente en la tabla. Los meses muestran el gasto real.</div>
+  <!-- hint + action -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem;">
+    <div style="color:var(--muted);font-size:.78rem;">Edita el <strong style="color:var(--text);">Límite/Mes</strong> directamente en la tabla. Los meses muestran el gasto real.</div>
+    <button onclick="bgtSuggestLimits()" style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:var(--accent);border-radius:8px;padding:.35rem .9rem;font-size:.78rem;font-weight:600;cursor:pointer;font-family:inherit;">✨ Sugerir límites desde promedio</button>
+  </div>
+
+  <!-- Budget allocation bars (subcats with limit) -->
+  <div class="panel" id="bgtBarsPanel" style="margin-bottom:1.2rem;padding:1.1rem 1.3rem;display:none;">
+    <div style="font-size:.8rem;font-weight:600;color:var(--muted);letter-spacing:.06em;margin-bottom:1rem;">ASIGNACIÓN — MES ACTUAL</div>
+    <div id="bgtBarsContainer" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.9rem 1.5rem;"></div>
+  </div>
 
   <!-- Multi-month table -->
   <div class="panel" style="padding:0;overflow:hidden;">
@@ -3825,6 +3834,37 @@ function renderPresupuesto(){
   }).join('');
 
   document.getElementById('bgtMultiBody').innerHTML = rows;
+
+  // Budget allocation bars — subcats with limit, sorted by % desc
+  var withLimit = allSubs.filter(function(s){ return !!bgtLimits[s]; });
+  var barsPanel = document.getElementById('bgtBarsPanel');
+  if(!withLimit.length){
+    barsPanel.style.display = 'none';
+  } else {
+    withLimit.sort(function(a,b){
+      var pA = (curSpent[a]||0)/bgtLimits[a];
+      var pB = (curSpent[b]||0)/bgtLimits[b];
+      return pB-pA;
+    });
+    var barItems = withLimit.map(function(sub){
+      var lim = bgtLimits[sub];
+      var gas = curSpent[sub]||0;
+      var pct = Math.round(gas/lim*100);
+      var bw = Math.min(pct,100);
+      var bc = pct>=100?'var(--danger)':pct>=80?'var(--accent)':'var(--accent2)';
+      return `<div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.28rem;">
+          <span style="font-size:.82rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;">${sub}</span>
+          <span style="font-size:.78rem;font-weight:700;color:${bc};">${pct}%</span>
+        </div>
+        <div style="height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;">
+          <div style="width:${bw}%;height:100%;background:${bc};border-radius:4px;transition:width .4s;"></div>
+        </div>
+      </div>`;
+    });
+    document.getElementById('bgtBarsContainer').innerHTML = barItems.join('');
+    barsPanel.style.display = '';
+  }
 }
 
 async function bgtSetLimit(subcat, val){
@@ -3833,6 +3873,36 @@ async function bgtSetLimit(subcat, val){
   await saveBgtLimit(subcat, monto);
   renderPresupuesto();
   showToast(`Límite de "${subcat}" guardado: $${monto.toLocaleString('es-MX')}`);
+}
+
+async function bgtSuggestLimits(){
+  var spentAll = bgtSpentAllMonths();
+  // compute avg per subcat across all months
+  var avgBySub = {};
+  var countBySub = {};
+  Object.keys(spentAll).forEach(function(ym){
+    Object.keys(spentAll[ym]).forEach(function(sub){
+      if(sub==='(sin subcat)') return;
+      avgBySub[sub] = (avgBySub[sub]||0) + spentAll[ym][sub];
+      countBySub[sub] = (countBySub[sub]||0) + 1;
+    });
+  });
+  var suggested = {};
+  Object.keys(avgBySub).forEach(function(sub){
+    var avg = avgBySub[sub]/countBySub[sub];
+    // round up to nearest 100
+    suggested[sub] = Math.ceil(avg/100)*100;
+  });
+  if(!Object.keys(suggested).length){ showToast('No hay datos suficientes','warn'); return; }
+  // apply only to subcats without a limit yet
+  var newOnes = 0;
+  Object.keys(suggested).forEach(function(sub){
+    if(!bgtLimits[sub]){ bgtLimits[sub] = suggested[sub]; newOnes++; }
+  });
+  if(!newOnes){ showToast('Todos ya tienen límite. Edítalos manualmente.'); return; }
+  await db.collection('users').doc(currentUser.uid).collection('config').doc('presupuesto').set({limits: bgtLimits});
+  renderPresupuesto();
+  showToast('✨ '+newOnes+' límites sugeridos aplicados desde promedio histórico');
 }
 
 /* ══════════════════════════════════════════════════════════
