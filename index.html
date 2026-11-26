@@ -802,6 +802,7 @@ td input::placeholder{color:var(--border);}
       <button class="tab" onclick="switchTab('coche',this)">🚗 Coche</button>
       <button class="tab" onclick="switchTab('sat',this)">🧾 SAT</button>
       <button class="tab" onclick="switchTab('tdc',this)">💳 TDC</button>
+      <button class="tab" onclick="switchTab('presupuesto',this)">🎯 Presupuesto</button>
     </div>
   </div>
   <div class="topbar-right">
@@ -1385,6 +1386,57 @@ td input::placeholder{color:var(--border);}
 </div>
 </div>
 
+<!-- ══ PRESUPUESTO PAGE ══ -->
+<div class="page" id="page-presupuesto">
+<div class="container">
+
+  <!-- KPIs -->
+  <div class="summary-grid" style="margin-bottom:1.4rem;" id="bgtKpiRow">
+    <div class="summary-card">
+      <div class="summary-label">✅ Bajo control</div>
+      <div class="summary-value" id="bgtOk" style="color:var(--accent3);">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">⚠️ Vigilar</div>
+      <div class="summary-value" id="bgtWarn" style="color:var(--accent);">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">🔴 Excedido</div>
+      <div class="summary-value" id="bgtOver" style="color:var(--danger);">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-label">Sin límite</div>
+      <div class="summary-value" id="bgtNone" style="color:var(--muted);">—</div>
+    </div>
+  </div>
+
+  <!-- Month nav -->
+  <div style="display:flex;align-items:center;gap:.7rem;margin-bottom:1.2rem;">
+    <button onclick="bgtMonthShift(-1)" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:.3rem .7rem;color:var(--text);cursor:pointer;font-size:1rem;">‹</button>
+    <span id="bgtMonthLabel" style="font-weight:600;min-width:110px;text-align:center;"></span>
+    <button onclick="bgtMonthShift(1)" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:.3rem .7rem;color:var(--text);cursor:pointer;font-size:1rem;">›</button>
+    <span style="color:var(--muted);font-size:.78rem;margin-left:.5rem;">Haz clic en el límite para editarlo</span>
+  </div>
+
+  <!-- Table -->
+  <div class="panel" style="padding:0;overflow:hidden;">
+    <table style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:var(--surface2);border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;">SUBCATEGORÍA</th>
+          <th style="text-align:right;padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;">LÍMITE/MES</th>
+          <th style="text-align:right;padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;">GASTADO</th>
+          <th style="text-align:right;padding:.6rem .5rem;font-size:.75rem;color:var(--muted);font-weight:600;">%</th>
+          <th style="padding:.6rem 1rem;font-size:.75rem;color:var(--muted);font-weight:600;text-align:center;">STATUS</th>
+        </tr>
+      </thead>
+      <tbody id="bgtTableBody"></tbody>
+    </table>
+  </div>
+
+</div>
+</div>
+
 <!-- TDC MODAL -->
 <div class="modal-overlay" id="tdcModalOverlay" onclick="if(event.target===this)tdcCloseModal()">
   <div class="modal" style="max-width:480px;">
@@ -1656,6 +1708,7 @@ async function initAppData(){
   initCoche();
   initSat();
   initTdc();
+  await loadBgtLimits();
 }
 
 // ─── Save functions (Firestore) ───
@@ -1722,12 +1775,13 @@ function switchTab(name, btn) {
   document.getElementById('coCtrl').style.display   = name === 'coche'     ? 'flex' : 'none';
   document.getElementById('satCtrl').style.display  = name === 'sat'       ? 'flex' : 'none';
   document.getElementById('tdcCtrl').style.display  = name === 'tdc'       ? 'flex' : 'none';
-  if (name === 'gastos')    { buildMonthFilter(); renderGastosAll(); initCategoryTrend(); }
-  if (name === 'servicios') { renderServicios(); }
-  if (name === 'subs')      { renderSubs(); }
-  if (name === 'coche')     { renderCoche(); }
-  if (name === 'sat')       { renderSat(); }
-  if (name === 'tdc')       { tdcRender(); }
+  if (name === 'gastos')       { buildMonthFilter(); renderGastosAll(); initCategoryTrend(); }
+  if (name === 'servicios')    { renderServicios(); }
+  if (name === 'subs')         { renderSubs(); }
+  if (name === 'coche')        { renderCoche(); }
+  if (name === 'sat')          { renderSat(); }
+  if (name === 'tdc')          { tdcRender(); }
+  if (name === 'presupuesto')  { renderPresupuesto(); }
 }
 
 /* ══════════════════════════════
@@ -3581,6 +3635,123 @@ async function migrarSubcats(){
   showToast('Migración completa: '+cambiados+' registros actualizados');
   if(typeof loadData === 'function') await loadData();
   else location.reload();
+}
+
+/* ══════════════════════════════════════════════════════════
+   PRESUPUESTO MODULE
+══════════════════════════════════════════════════════════ */
+var bgtActiveYM = (function(){
+  var n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');
+})();
+var bgtLimits = {}; // { subcat: monto }
+
+async function loadBgtLimits(){
+  if(!currentUser) return;
+  try{
+    var doc = await db.collection('users').doc(currentUser.uid).collection('config').doc('presupuesto').get();
+    if(doc.exists) bgtLimits = doc.data().limits || {};
+  }catch(e){}
+}
+
+async function saveBgtLimit(subcat, monto){
+  if(!currentUser) return;
+  bgtLimits[subcat] = monto;
+  await db.collection('users').doc(currentUser.uid).collection('config').doc('presupuesto').set({limits: bgtLimits});
+}
+
+function bgtMonthShift(delta){
+  var parts = bgtActiveYM.split('-');
+  var d = new Date(parseInt(parts[0]), parseInt(parts[1])-1+delta, 1);
+  bgtActiveYM = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  renderPresupuesto();
+}
+
+function bgtSpentBySubcat(){
+  var result = {};
+  (allData||[]).forEach(function(r){
+    if(r.tipo==='Ingreso') return;
+    var ym = (r.date||'').substring(0,7);
+    if(ym !== bgtActiveYM) return;
+    var sub = r.subcat||'(sin subcat)';
+    result[sub] = (result[sub]||0) + (r.monto||0);
+  });
+  return result;
+}
+
+function bgtStatus(pct){
+  if(pct >= 100) return {label:'🔴 Excedido', color:'var(--danger)', cls:'over'};
+  if(pct >= 80)  return {label:'⚠️ Vigilar',  color:'var(--accent)', cls:'warn'};
+  return              {label:'✅ Bajo control', color:'var(--accent3)', cls:'ok'};
+}
+
+function renderPresupuesto(){
+  // Month label
+  var parts = bgtActiveYM.split('-');
+  var mNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  document.getElementById('bgtMonthLabel').textContent = mNames[parseInt(parts[1])-1]+' '+parts[0];
+
+  var spent = bgtSpentBySubcat();
+  // All subcats: union of subcats with spending this month + subcats with limits
+  var allSubs = new Set([...Object.keys(spent), ...Object.keys(bgtLimits)]);
+  var sorted = [...allSubs].filter(s=>s!=='(sin subcat)').sort(function(a,b){
+    // Sort: over first, then warn, then ok, then no limit
+    var pctA = bgtLimits[a] ? (spent[a]||0)/bgtLimits[a]*100 : -1;
+    var pctB = bgtLimits[b] ? (spent[b]||0)/bgtLimits[b]*100 : -1;
+    return pctB - pctA;
+  });
+
+  var cntOk=0, cntWarn=0, cntOver=0, cntNone=0;
+  var rows = sorted.map(function(sub){
+    var lim = bgtLimits[sub];
+    var gas = spent[sub]||0;
+    var pct = lim ? Math.round(gas/lim*100) : null;
+    var st = lim ? bgtStatus(pct) : null;
+    if(!lim) cntNone++;
+    else if(st.cls==='over') cntOver++;
+    else if(st.cls==='warn') cntWarn++;
+    else cntOk++;
+
+    var barW = lim ? Math.min(pct,100) : 0;
+    var barColor = lim ? (pct>=100?'var(--danger)':pct>=80?'var(--accent)':'var(--accent3)') : 'var(--border)';
+
+    return `<tr style="border-bottom:1px solid var(--border);transition:background .15s;" onmouseover="this.style.background='rgba(255,255,255,.025)'" onmouseout="this.style.background=''">
+      <td style="padding:.6rem 1rem;font-weight:500;">${sub}</td>
+      <td style="padding:.6rem 1rem;text-align:right;">
+        <input type="number" min="0" step="100"
+          value="${lim||''}"
+          placeholder="—"
+          style="width:90px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:.25rem .5rem;color:var(--text);font-size:.82rem;text-align:right;font-family:'Roboto',sans-serif;"
+          onchange="bgtSetLimit('${sub}',this.value)"
+          title="Editar límite mensual">
+      </td>
+      <td style="padding:.6rem 1rem;text-align:right;color:${gas>0?'var(--expense)':'var(--muted)'};">${gas>0?'$'+gas.toLocaleString('es-MX',{minimumFractionDigits:0,maximumFractionDigits:0}):'—'}</td>
+      <td style="padding:.6rem .5rem;text-align:right;">
+        ${lim ? `<div style="display:flex;align-items:center;gap:.4rem;justify-content:flex-end;">
+          <div style="width:60px;height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;">
+            <div style="width:${barW}%;height:100%;background:${barColor};border-radius:3px;transition:width .3s;"></div>
+          </div>
+          <span style="font-size:.78rem;color:${barColor};min-width:30px;">${pct}%</span>
+        </div>` : '<span style="color:var(--muted);font-size:.78rem;">—</span>'}
+      </td>
+      <td style="padding:.6rem 1rem;text-align:center;">
+        ${lim ? `<span style="font-size:.75rem;font-weight:600;color:${st.color};">${st.label}</span>` : '<span style="font-size:.75rem;color:var(--muted);">Sin límite</span>'}
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('bgtTableBody').innerHTML = rows||'<tr><td colspan="5" style="padding:2rem;text-align:center;color:var(--muted);">Sin gastos en este mes</td></tr>';
+  document.getElementById('bgtOk').textContent   = cntOk;
+  document.getElementById('bgtWarn').textContent  = cntWarn;
+  document.getElementById('bgtOver').textContent  = cntOver;
+  document.getElementById('bgtNone').textContent  = cntNone;
+}
+
+async function bgtSetLimit(subcat, val){
+  var monto = parseFloat(val);
+  if(isNaN(monto)||monto<0){ showToast('Límite inválido','warn'); return; }
+  await saveBgtLimit(subcat, monto);
+  renderPresupuesto();
+  showToast(`Límite de "${subcat}" guardado: $${monto.toLocaleString('es-MX')}`);
 }
 
 /* ══════════════════════════════════════════════════════════
