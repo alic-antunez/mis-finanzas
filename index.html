@@ -2676,6 +2676,30 @@ function onCatChange(){
   const cat=document.getElementById('mCategoria').value;
   populateSubcatDropdown(tipo, cat);
 }
+function onSubcatChange(){
+  const sub=(document.getElementById('mSubcat').value||'').toLowerCase().trim();
+  const wrap=document.getElementById('mSvTipoWrap');
+  const hint=document.getElementById('mNotaHint');
+  if(!wrap) return;
+  const isServ=(sub==='servicio'||sub==='servicios');
+  wrap.style.display=isServ?'block':'none';
+  if(hint) hint.textContent=isServ?'(detalle opcional: Agua SACMEX, Chapala…)':'';
+  if(isServ) populateSvTipoDropdown();
+}
+function populateSvTipoDropdown(selected){
+  const sel=document.getElementById('mSvTipo'); if(!sel) return;
+  sel.innerHTML=svTipos.map(t=>`<option value="${t}" ${t===selected?'selected':''}>${t}</option>`).join('');
+}
+async function addNewSvTipo(){
+  const inp=document.getElementById('mNewSvTipo');
+  const name=(inp.value||'').trim(); if(!name){showToast('Escribe el nombre del tipo','warn');return;}
+  if(svTipos.includes(name)){showToast('Ese tipo ya existe','warn');return;}
+  svTipos.push(name);
+  await saveSvTipos();
+  inp.value='';
+  populateSvTipoDropdown(name);
+  showToast(`Tipo de servicio "${name}" creado`);
+}
 
 async function addNewCat(){
   const name=document.getElementById('mNewCat').value.trim(); if(!name) return;
@@ -2717,6 +2741,8 @@ function openAddModal(){
   document.getElementById('mNota').value='';
   document.getElementById('mNewCat').value='';
   document.getElementById('mNewSubcat').value='';
+  document.getElementById('mNewSvTipo').value='';
+  document.getElementById('mSvTipoWrap').style.display='none';
   populateCatDropdown('Gastos');
   document.getElementById('txModal').classList.add('open');
 }
@@ -2731,9 +2757,16 @@ function openEditModal(id){
   document.getElementById('mNota').value=r.nota||'';
   document.getElementById('mNewCat').value='';
   document.getElementById('mNewSubcat').value='';
+  document.getElementById('mNewSvTipo').value='';
   const cat=cleanCat(r.categoria);
   populateCatDropdown(r.tipo, cat);
   populateSubcatDropdown(r.tipo, cat, r.subcat||'');
+  // Restaurar svTipo si es Servicio
+  const sub=(r.subcat||'').toLowerCase().trim();
+  const isServ=(sub==='servicio'||sub==='servicios');
+  const wrap=document.getElementById('mSvTipoWrap');
+  wrap.style.display=isServ?'block':'none';
+  if(isServ){ populateSvTipoDropdown(r.svTipo||svTipos[0]); }
   document.getElementById('txModal').classList.add('open');
 }
 
@@ -2760,12 +2793,17 @@ async function saveModal(){
   if(subcat && !catalog[cKey][categoria].includes(subcat)) catalog[cKey][categoria].push(subcat);
   await saveCatalog();
 
+  // leer svTipo solo si el wrap está visible
+  const svTipoWrap=document.getElementById('mSvTipoWrap');
+  const svTipo=(svTipoWrap&&svTipoWrap.style.display!=='none')
+    ? (document.getElementById('mSvTipo').value||'') : '';
+
   const editId=document.getElementById('modalEditId').value;
   if(editId){
     const idx=allData.findIndex(r=>r.id===editId);
-    if(idx>-1) allData[idx]={...allData[idx],date:parseLocalDate(fecha),monto,tipo,categoria,subcat,nota,cuenta:''};
+    if(idx>-1) allData[idx]={...allData[idx],date:parseLocalDate(fecha),monto,tipo,categoria,subcat,nota,svTipo,cuenta:''};
   } else {
-    allData.push({id:crypto.randomUUID(),date:parseLocalDate(fecha),monto,tipo,categoria,subcat,nota,cuenta:''});
+    allData.push({id:crypto.randomUUID(),date:parseLocalDate(fecha),monto,tipo,categoria,subcat,nota,svTipo,cuenta:''});
   }
 
   closeModal();
@@ -3229,6 +3267,27 @@ async function confirmDeleteMonth(key){
    prefiltrado a categoría Básicos / Servicio.
 ══════════════════════════════════════════════════════════ */
 
+// Lista canónica de tipos de servicio (cargada/guardada en Firestore servicios/tipos)
+var svTipos = ['Agua','Luz','Gas','Internet','Teléfono','Renta','Predial','Mantenimiento','Lavandería','Vigilancia','Otro'];
+
+async function loadSvTipos(){
+  if(!currentUser) return;
+  try{
+    const uid=currentUser.uid;
+    const doc=await db.collection('users').doc(uid).collection('servicios').doc('tipos').get();
+    if(doc.exists && Array.isArray(doc.data().list) && doc.data().list.length){
+      svTipos=doc.data().list;
+    }
+  }catch(e){ console.warn('loadSvTipos:',e); }
+}
+async function saveSvTipos(){
+  if(!currentUser) return;
+  try{
+    const uid=currentUser.uid;
+    await db.collection('users').doc(uid).collection('servicios').doc('tipos').set({list:svTipos});
+  }catch(e){ console.warn('saveSvTipos:',e); }
+}
+
 // Mapeo subcategoría → ícono/color. Ampliable desde gastos.
 var SV_META = {
   'agua':        { icono:'💧', color:'#38bdf8' },
@@ -3265,14 +3324,14 @@ function svFromGastos(){
     return subOk;
   });
 
-  // Agrupar por nota (caso principal) o por subcategoría (fallback)
+  // Agrupar por svTipo canónico (nuevo campo), con fallback a nota o subcategoría
   var groups = {};
   rows.forEach(function(r){
     var sub  = (r.subcat||'').toLowerCase().trim();
     var key;
     if(sub==='servicio' || sub==='servicios'){
-      // La nota identifica el servicio específico
-      key = (r.nota||'Otro').trim();
+      // svTipo es el tipo canónico (Agua, Luz, etc.); nota queda como detalle libre
+      key = (r.svTipo||r.nota||'Otro').trim();
     } else {
       // La subcategoría ya es el servicio
       key = (r.subcat||'Otro').trim();
@@ -3284,6 +3343,7 @@ function svFromGastos(){
 }
 
 async function initServicios(){
+  await loadSvTipos();
   renderServicios();
 }
 
