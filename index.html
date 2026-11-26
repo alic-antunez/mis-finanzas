@@ -47,42 +47,79 @@ body::before{
   pointer-events:none;z-index:0;
 }
 
-/* ── TOPBAR ── */
-.topbar{
-  position:sticky;top:0;z-index:100;
-  background:rgba(10,14,26,.92);
-  backdrop-filter:blur(12px);
-  border-bottom:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;
-  padding:0 2rem;
-  height:56px;
+/* ── LAYOUT ── */
+body{display:flex;flex-direction:row;}
+body::before{position:fixed;}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  position:fixed;top:0;left:0;bottom:0;
+  width:200px;z-index:200;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  padding:0;overflow-y:auto;overflow-x:hidden;
+  flex-shrink:0;
 }
-.topbar-left{display:flex;align-items:center;gap:2rem;}
 .brand{
-  font-size:1.1rem;font-weight:900;
-  letter-spacing:-.02em;white-space:nowrap;
+  font-size:1.05rem;font-weight:900;
+  letter-spacing:-.02em;
+  padding:1.2rem 1.2rem .8rem;
+  border-bottom:1px solid var(--border);
+  margin-bottom:.5rem;
 }
 .brand span{color:var(--accent);}
 
-/* ── TABS ── */
-.tabs{display:flex;gap:0.25rem;}
+/* ── TABS (vertical) ── */
+.tabs{display:flex;flex-direction:column;gap:.15rem;padding:0 .6rem;}
 .tab{
-  padding:.45rem 1.1rem;
+  padding:.6rem .85rem;
   border-radius:8px;
-  font-size:.82rem;font-weight:600;
+  font-size:.8rem;font-weight:600;
   cursor:pointer;border:none;
   background:transparent;color:var(--muted);
   transition:background .15s,color .15s;
   font-family:'Roboto',sans-serif;
+  text-align:left;white-space:nowrap;
 }
 .tab:hover{background:var(--surface2);color:var(--text);}
-.tab.active{background:var(--surface2);color:var(--accent);border:1px solid var(--border);}
+.tab.active{background:rgba(245,158,11,.12);color:var(--accent);border:1px solid rgba(245,158,11,.2);}
 
+/* ── SIDEBAR BOTTOM ── */
+.sidebar-bottom{
+  margin-top:auto;
+  padding:.8rem;
+  border-top:1px solid var(--border);
+  display:flex;flex-direction:column;gap:.4rem;
+}
+#userChip{display:none;flex-direction:column;gap:.3rem;}
+#userEmail{font-size:.68rem;color:var(--muted);word-break:break-all;}
+#btnLogout{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:.3rem .6rem;font-size:.72rem;cursor:pointer;font-family:inherit;transition:all .15s;}
+#btnLogout:hover{border-color:var(--danger);color:var(--danger);}
+
+/* ── TOPBAR (controls only) ── */
+.topbar{
+  position:fixed;top:0;left:200px;right:0;z-index:100;
+  background:rgba(10,14,26,.92);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:flex-end;
+  padding:0 1.5rem;
+  height:48px;
+}
+.topbar-left{display:none;}
 .topbar-right{display:flex;align-items:center;gap:.7rem;}
 .year-badge{
   background:var(--surface);border:1px solid var(--border);
-  padding:.35rem 1rem;border-radius:999px;
-  font-size:.8rem;font-weight:600;color:var(--accent);
+  padding:.3rem .8rem;border-radius:999px;
+  font-size:.78rem;font-weight:600;color:var(--accent);
+}
+
+/* ── MAIN CONTENT ── */
+#appShell{
+  margin-left:200px;
+  padding-top:48px;
+  flex:1;min-width:0;
 }
 
 /* ── PAGES ── */
@@ -90,7 +127,7 @@ body::before{
 .page.active{display:block;}
 
 /* ── CONTAINER ── */
-.container{max-width:1400px;margin:0 auto;padding:2rem;}
+.container{max-width:1300px;margin:0 auto;padding:1.8rem;}
 
 /* ══════════════════════════════════════
    SHARED COMPONENTS
@@ -668,14 +705,8 @@ td input::placeholder{color:var(--border);}
   transition:border-color .15s,background .15s;
 }
 .btn-google:hover{border-color:#4285F4;background:rgba(66,133,244,.08);}
-/* user chip in topbar */
-#userChip{display:flex;align-items:center;gap:.55rem;}
-#userAvatar{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);}
-#userEmail{font-size:.7rem;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#btnLogout{background:transparent;border:1px solid var(--border);color:var(--muted);
-  padding:.28rem .65rem;border-radius:6px;font-size:.68rem;cursor:pointer;
-  font-family:'Roboto',sans-serif;transition:all .15s;}
-#btnLogout:hover{border-color:var(--danger);color:var(--danger);}
+/* user chip in sidebar — styles defined above in sidebar section */
+#userAvatar{width:24px;height:24px;border-radius:50%;border:2px solid var(--border);}
 /* spinner */
 #syncSpinner{display:none;position:fixed;bottom:1.5rem;left:1.5rem;z-index:9998;
   width:22px;height:22px;border:2px solid var(--border);
@@ -790,21 +821,30 @@ td input::placeholder{color:var(--border);}
 
 
 
-<!-- ══ TOPBAR ══ -->
-<div class="topbar">
-  <div class="topbar-left">
-    <div class="brand">Mis <span>Finanzas</span></div>
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('ahorros',this)">💰 Ahorros</button>
-      <button class="tab" onclick="switchTab('gastos',this)">📊 Ingresos & Gastos</button>
-      <button class="tab" onclick="switchTab('servicios',this)">🏠 Servicios</button>
-      <button class="tab" onclick="switchTab('subs',this)">📺 Suscripciones</button>
-      <button class="tab" onclick="switchTab('coche',this)">🚗 Coche</button>
-      <button class="tab" onclick="switchTab('sat',this)">🧾 SAT</button>
-      <button class="tab" onclick="switchTab('tdc',this)">💳 TDC</button>
-      <button class="tab" onclick="switchTab('presupuesto',this)">🎯 Presupuesto</button>
+<!-- ══ SIDEBAR ══ -->
+<div class="sidebar">
+  <div class="brand">Mis <span>Finanzas</span></div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('ahorros',this)">💰 Ahorros</button>
+    <button class="tab" onclick="switchTab('gastos',this)">📊 Ingresos & Gastos</button>
+    <button class="tab" onclick="switchTab('servicios',this)">🏠 Servicios</button>
+    <button class="tab" onclick="switchTab('subs',this)">📺 Suscripciones</button>
+    <button class="tab" onclick="switchTab('coche',this)">🚗 Coche</button>
+    <button class="tab" onclick="switchTab('sat',this)">🧾 SAT</button>
+    <button class="tab" onclick="switchTab('tdc',this)">💳 TDC</button>
+    <button class="tab" onclick="switchTab('presupuesto',this)">🎯 Presupuesto</button>
+  </div>
+  <div class="sidebar-bottom">
+    <div id="userChip">
+      <span id="userEmail"></span>
+      <button id="btnLogout">Salir</button>
     </div>
   </div>
+</div>
+
+<!-- ══ TOPBAR (controls only) ══ -->
+<div class="topbar">
+  <div class="topbar-left"></div>
   <div class="topbar-right">
     <!-- Ahorros controls -->
     <div id="ahCtrl" style="display:flex;align-items:center;gap:.7rem;">
@@ -837,13 +877,11 @@ td input::placeholder{color:var(--border);}
     <div id="tdcCtrl" style="display:none;align-items:center;gap:.7rem;">
       <button class="upload-btn" onclick="tdcOpenModal(null)" style="background:transparent;border:1px solid var(--accent);color:var(--accent);">＋ Nueva compra</button>
     </div>
-    <!-- User -->
-    <div id="userChip" style="display:none;">
-      <span id="userEmail"></span>
-      <button id="btnLogout">Salir</button>
-    </div>
   </div>
 </div>
+
+<!-- ══ MAIN SHELL ══ -->
+<div id="appShell">
 
 <!-- ══ SAVE INDICATOR ══ -->
 <div id="saveIndicator">✓ Guardado</div>
@@ -1418,6 +1456,12 @@ td input::placeholder{color:var(--border);}
     <span style="color:var(--muted);font-size:.78rem;margin-left:.5rem;">Haz clic en el límite para editarlo</span>
   </div>
 
+  <!-- Budget Allocation Widget -->
+  <div class="panel" id="bgtBarsPanel" style="margin-bottom:1.2rem;padding:1.1rem 1.3rem;">
+    <div style="font-size:.8rem;font-weight:600;color:var(--muted);letter-spacing:.06em;margin-bottom:1rem;">ASIGNACIÓN DE PRESUPUESTO</div>
+    <div id="bgtBarsContainer" style="display:flex;flex-direction:column;gap:.75rem;"></div>
+  </div>
+
   <!-- Table -->
   <div class="panel" style="padding:0;overflow:hidden;">
     <table style="width:100%;border-collapse:collapse;">
@@ -1436,6 +1480,8 @@ td input::placeholder{color:var(--border);}
 
 </div>
 </div>
+
+</div><!-- /appShell -->
 
 <!-- TDC MODAL -->
 <div class="modal-overlay" id="tdcModalOverlay" onclick="if(event.target===this)tdcCloseModal()">
@@ -3670,7 +3716,8 @@ function bgtSpentBySubcat(){
   var result = {};
   (allData||[]).forEach(function(r){
     if(r.tipo==='Ingreso') return;
-    var ym = (r.date||'').substring(0,7);
+    var dateStr = r.date && r.date.toDate ? r.date.toDate().toISOString() : (r.date||'');
+    var ym = String(dateStr).substring(0,7);
     if(ym !== bgtActiveYM) return;
     var sub = r.subcat||'(sin subcat)';
     result[sub] = (result[sub]||0) + (r.monto||0);
@@ -3744,6 +3791,34 @@ function renderPresupuesto(){
   document.getElementById('bgtWarn').textContent  = cntWarn;
   document.getElementById('bgtOver').textContent  = cntOver;
   document.getElementById('bgtNone').textContent  = cntNone;
+
+  // Budget allocation bars widget — only subcats with a limit set
+  var barsContainer = document.getElementById('bgtBarsContainer');
+  var withLimit = sorted.filter(function(s){ return !!bgtLimits[s]; });
+  if(!withLimit.length){
+    barsContainer.innerHTML = '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:.5rem 0;">Establece límites en la tabla de abajo para ver las barras aquí.</div>';
+    document.getElementById('bgtBarsPanel').style.display = '';
+  } else {
+    var barItems = withLimit.map(function(sub){
+      var lim = bgtLimits[sub];
+      var gas = spent[sub]||0;
+      var pct = Math.round(gas/lim*100);
+      var barW = Math.min(pct,100);
+      var barColor = pct>=100 ? 'var(--danger)' : pct>=80 ? 'var(--accent)' : 'var(--accent2)';
+      var pctLabel = pct+'%';
+      return `<div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.3rem;">
+          <span style="font-size:.85rem;font-weight:500;">${sub}</span>
+          <span style="font-size:.82rem;font-weight:600;color:${barColor};">${pctLabel}</span>
+        </div>
+        <div style="height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;">
+          <div style="width:${barW}%;height:100%;background:${barColor};border-radius:4px;transition:width .4s ease;"></div>
+        </div>
+      </div>`;
+    });
+    barsContainer.innerHTML = barItems.join('');
+    document.getElementById('bgtBarsPanel').style.display = '';
+  }
 }
 
 async function bgtSetLimit(subcat, val){
