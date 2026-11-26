@@ -3573,7 +3573,8 @@ async function migrarSubcats(){
   await batch.commit();
   console.log('✅ Migración completa. Registros revisados:', total, '| Modificados:', cambiados);
   showToast('Migración completa: '+cambiados+' registros actualizados');
-  await loadData();
+  if(typeof loadData === 'function') await loadData();
+  else location.reload();
 }
 
 /* ══════════════════════════════════════════════════════════
