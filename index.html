@@ -3543,6 +3543,7 @@ async function saveServicios(){}
 ── */
 const SUBCAT_MAP = {
   'Subscipciones':   'Subscripcion',
+  'Subsipciones':    'Subscripcion',
   'Tarjeta Credito': 'TDC',
   'Terapias':        'Salud',
   'Hotel':           'Viaje',
@@ -3560,15 +3561,18 @@ async function migrarSubcats(){
   const batch = db.batch();
   snap.forEach(function(doc){
     const data = doc.data();
-    const items = Array.isArray(data.items) ? data.items : [];
+    // Soporta tanto 'transactions' como 'items'
+    const field = Array.isArray(data.transactions) ? 'transactions' : (Array.isArray(data.items) ? 'items' : null);
+    if(!field) return;
+    const items = data[field];
     let modified = false;
     const newItems = items.map(function(r){
       const mapped = SUBCAT_MAP[r.subcat];
-      if(mapped){ modified=true; cambiados++; return {...r, subcat: mapped}; }
+      if(mapped){ modified=true; cambiados++; return Object.assign({}, r, {subcat: mapped}); }
       return r;
     });
     total += items.length;
-    if(modified) batch.update(doc.ref, {items: newItems});
+    if(modified) batch.update(doc.ref, {[field]: newItems});
   });
   await batch.commit();
   console.log('✅ Migración completa. Registros revisados:', total, '| Modificados:', cambiados);
