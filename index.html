@@ -724,6 +724,7 @@ td input::placeholder{color:var(--border);}
 .sat-badge.saldo-favor{background:rgba(6,182,212,.15);color:var(--accent2);}
 @media(max-width:768px){
   #page-servicios .container > div,
+  #page-subs .container > div,
   #page-coche .container > div,
   #page-sat .container > div{grid-template-columns:1fr!important;}
 }
@@ -1135,6 +1136,21 @@ td input::placeholder{color:var(--border);}
         <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
         <button class="btn-primary" onclick="saveModal()">Guardar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ── CATEGORY TREND ── -->
+  <div class="panel" style="margin-top:1.5rem;">
+    <div class="panel-title" style="margin-bottom:1rem;">📈 Category Trend</div>
+    <!-- Filtros de subcategoría -->
+    <div id="ctFilters" style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1.2rem;"></div>
+    <!-- Canvas -->
+    <div style="position:relative;height:280px;">
+      <canvas id="ctCanvas"></canvas>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:.8rem;font-size:.75rem;color:var(--muted);">
+      <span>Histórico de los últimos 12 meses</span>
+      <span>Total acumulado: <strong id="ctTotal" style="color:var(--accent);">—</strong></span>
     </div>
   </div>
 
@@ -1705,7 +1721,7 @@ function switchTab(name, btn) {
   document.getElementById('coCtrl').style.display   = name === 'coche'     ? 'flex' : 'none';
   document.getElementById('satCtrl').style.display  = name === 'sat'       ? 'flex' : 'none';
   document.getElementById('tdcCtrl').style.display  = name === 'tdc'       ? 'flex' : 'none';
-  if (name === 'gastos')    { buildMonthFilter(); renderGastosAll(); }
+  if (name === 'gastos')    { buildMonthFilter(); renderGastosAll(); initCategoryTrend(); }
   if (name === 'servicios') { renderServicios(); }
   if (name === 'subs')      { renderSubs(); }
   if (name === 'coche')     { renderCoche(); }
@@ -3519,6 +3535,160 @@ function renderSvHistory(groups){
 // Stub — ya no se usa almacenamiento propio
 async function loadServicios(){}
 async function saveServicios(){}
+
+/* ══════════════════════════════════════════════════════════
+   CATEGORY TREND MODULE
+══════════════════════════════════════════════════════════ */
+var ctChart = null;
+var ctActiveSub = null; // subcategoría seleccionada actualmente
+
+// Paleta de colores por índice (cíclica)
+var CT_COLORS = [
+  '#f59e0b','#06b6d4','#10b981','#8b5cf6','#f43f5e',
+  '#60a5fa','#fb923c','#e879f9','#34d399','#fbbf24'
+];
+
+function ctGetLast12Months(){
+  var months=[];
+  var now=new Date();
+  for(var i=11;i>=0;i--){
+    var d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
+  }
+  return months;
+}
+
+function ctMonthLabel(ym){
+  var parts=ym.split('-');
+  var names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  return names[parseInt(parts[1])-1]+' '+parts[0].slice(2);
+}
+
+function ctGetSubcats(){
+  // Todas las subcategorías únicas en gastos (últimos 12 meses), excluye ingresos y vacías
+  var months=ctGetLast12Months();
+  var set={};
+  (allData||[]).forEach(function(r){
+    if(r.tipo==='Ingreso') return;
+    var sub=(r.subcat||'').trim(); if(!sub) return;
+    var ym=r.date instanceof Date ? r.date.toISOString().slice(0,7)
+         : (typeof r.date==='string' ? r.date.slice(0,7) : '');
+    if(months.indexOf(ym)<0) return;
+    set[sub]=true;
+  });
+  return Object.keys(set).sort();
+}
+
+function ctDataForSub(sub, months){
+  return months.map(function(ym){
+    return (allData||[]).filter(function(r){
+      if(r.tipo==='Ingreso') return false;
+      var s=(r.subcat||'').trim();
+      var d=r.date instanceof Date ? r.date.toISOString().slice(0,7)
+           : (typeof r.date==='string' ? r.date.slice(0,7) : '');
+      return s===sub && d===ym;
+    }).reduce(function(acc,r){ return acc+r.monto; },0);
+  });
+}
+
+function ctBuildFilters(){
+  var cont=document.getElementById('ctFilters'); if(!cont) return;
+  cont.innerHTML='';
+  var subs=ctGetSubcats();
+  if(!subs.length) return;
+  if(!ctActiveSub) ctActiveSub=subs[0];
+  subs.forEach(function(sub,i){
+    var btn=document.createElement('button');
+    btn.textContent=sub;
+    btn.style.cssText='font-size:.72rem;padding:.28rem .8rem;border-radius:20px;border:1px solid var(--border);'
+      +'background:'+(sub===ctActiveSub?CT_COLORS[i%CT_COLORS.length]:'transparent')+';'
+      +'color:'+(sub===ctActiveSub?'#000':'var(--muted)')+';'
+      +'font-weight:'+(sub===ctActiveSub?'700':'400')+';cursor:pointer;transition:all .18s;'
+      +'font-family:inherit;';
+    btn.onclick=function(){
+      ctActiveSub=sub;
+      ctBuildFilters();
+      ctRenderChart();
+    };
+    cont.appendChild(btn);
+  });
+}
+
+function ctRenderChart(){
+  var months=ctGetLast12Months();
+  var labels=months.map(ctMonthLabel);
+  var sub=ctActiveSub;
+  if(!sub) return;
+
+  var data=ctDataForSub(sub,months);
+  var total=data.reduce(function(a,b){return a+b;},0);
+  var totalEl=document.getElementById('ctTotal');
+  if(totalEl) totalEl.textContent=fmtMXN(total);
+
+  // Color de la línea: mismo que el filtro seleccionado
+  var subs=ctGetSubcats();
+  var idx=subs.indexOf(sub);
+  var color=CT_COLORS[idx<0?0:idx%CT_COLORS.length];
+
+  var canvas=document.getElementById('ctCanvas'); if(!canvas) return;
+  if(ctChart){ ctChart.destroy(); ctChart=null; }
+
+  ctChart=new Chart(canvas,{
+    type:'line',
+    data:{
+      labels:labels,
+      datasets:[{
+        label:sub,
+        data:data,
+        borderColor:color,
+        backgroundColor:color.replace(')',', 0.1)').replace('rgb','rgba'),
+        borderWidth:2.5,
+        pointRadius:4,
+        pointHoverRadius:6,
+        pointBackgroundColor:color,
+        fill:true,
+        tension:0.35
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            label:function(ctx){ return ' '+fmtMXN(ctx.parsed.y); }
+          },
+          backgroundColor:'#1a2235',
+          titleColor:'#f1f5f9',
+          bodyColor:'#f1f5f9',
+          borderColor:'#1e2d45',
+          borderWidth:1
+        }
+      },
+      scales:{
+        x:{
+          grid:{color:'rgba(30,45,69,.5)'},
+          ticks:{color:'#64748b',font:{size:11}}
+        },
+        y:{
+          beginAtZero:true,
+          grid:{color:'rgba(30,45,69,.5)'},
+          ticks:{
+            color:'#64748b',
+            font:{size:11},
+            callback:function(v){ return '$'+v.toLocaleString('es-MX'); }
+          }
+        }
+      }
+    }
+  });
+}
+
+function initCategoryTrend(){
+  ctBuildFilters();
+  ctRenderChart();
+}
 
 /* ══════════════════════════════════════════════════════════
    SUSCRIPCIONES MODULE
