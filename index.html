@@ -797,6 +797,7 @@ td input::placeholder{color:var(--border);}
       <button class="tab active" onclick="switchTab('ahorros',this)">💰 Ahorros</button>
       <button class="tab" onclick="switchTab('gastos',this)">📊 Ingresos & Gastos</button>
       <button class="tab" onclick="switchTab('servicios',this)">🏠 Servicios</button>
+      <button class="tab" onclick="switchTab('subs',this)">📺 Suscripciones</button>
       <button class="tab" onclick="switchTab('coche',this)">🚗 Coche</button>
       <button class="tab" onclick="switchTab('sat',this)">🧾 SAT</button>
       <button class="tab" onclick="switchTab('tdc',this)">💳 TDC</button>
@@ -1174,6 +1175,38 @@ td input::placeholder{color:var(--border);}
       </div>
     </div>
   </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════
+     PAGE: SUSCRIPCIONES
+══════════════════════════════ -->
+<div class="page" id="page-subs">
+<div class="container">
+  <!-- KPIs -->
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.4rem;">
+    <div class="panel" style="text-align:center;padding:1rem;">
+      <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.3rem;">Total del mes</div>
+      <div id="subsMesTotal" style="font-size:1.6rem;font-weight:800;color:var(--accent);">—</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1rem;">
+      <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.3rem;">Proyección anual</div>
+      <div id="subsAnualTotal" style="font-size:1.6rem;font-weight:800;color:var(--accent2);">—</div>
+    </div>
+    <div class="panel" style="text-align:center;padding:1rem;">
+      <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.3rem;">Suscripciones activas</div>
+      <div id="subsCount" style="font-size:1.6rem;font-weight:800;color:var(--accent3);">—</div>
+    </div>
+  </div>
+  <!-- Selector de mes -->
+  <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1.2rem;flex-wrap:wrap;">
+    <button onclick="subsMonthShift(-1)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:.3rem .7rem;cursor:pointer;font-size:1rem;">‹</button>
+    <span id="subsMonthLabel" style="font-size:.88rem;font-weight:600;min-width:110px;text-align:center;color:var(--text);"></span>
+    <button onclick="subsMonthShift(1)" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:.3rem .7rem;cursor:pointer;font-size:1rem;">›</button>
+  </div>
+  <!-- Grid de tarjetas -->
+  <div id="subsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem;"></div>
+  <p id="subsEmpty" style="color:var(--muted);font-size:.85rem;display:none;">Sin suscripciones en este mes.</p>
 </div>
 </div>
 
@@ -1674,6 +1707,7 @@ function switchTab(name, btn) {
   document.getElementById('tdcCtrl').style.display  = name === 'tdc'       ? 'flex' : 'none';
   if (name === 'gastos')    { buildMonthFilter(); renderGastosAll(); }
   if (name === 'servicios') { renderServicios(); }
+  if (name === 'subs')      { renderSubs(); }
   if (name === 'coche')     { renderCoche(); }
   if (name === 'sat')       { renderSat(); }
   if (name === 'tdc')       { tdcRender(); }
@@ -3485,6 +3519,127 @@ function renderSvHistory(groups){
 // Stub — ya no se usa almacenamiento propio
 async function loadServicios(){}
 async function saveServicios(){}
+
+/* ══════════════════════════════════════════════════════════
+   SUSCRIPCIONES MODULE
+══════════════════════════════════════════════════════════ */
+var subsActiveYM = (function(){
+  var n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');
+})();
+var SUBS_MONTH_NAMES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+// Iconos por nombre de suscripción (coincidencia parcial, case-insensitive)
+var SUBS_ICONS={
+  'netflix':'🎬','spotify':'🎵','disney':'🏰','hbo':'📺','apple':'🍎',
+  'amazon':'📦','youtube':'▶️','openai':'🤖','chatgpt':'🤖','notion':'📝',
+  'adobe':'🎨','figma':'🎨','github':'💻','dropbox':'📁','google':'🔍',
+  'microsoft':'🪟','office':'🪟','zoom':'📹','slack':'💬','whatsapp':'💬',
+  'tinder':'❤️','duolingo':'🦉','canva':'🖼️','claude':'🤖','totalplay':'🌐',
+  'izzi':'🌐','telcel':'📱','att':'📱','default':'📺'
+};
+function subsIconFor(nombre){
+  var k=(nombre||'').toLowerCase();
+  for(var key in SUBS_ICONS){ if(key!=='default'&&k.includes(key)) return SUBS_ICONS[key]; }
+  return SUBS_ICONS['default'];
+}
+
+function subsMonthShift(delta){
+  var parts=subsActiveYM.split('-');
+  var d=new Date(parseInt(parts[0]),parseInt(parts[1])-1+delta,1);
+  subsActiveYM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  renderSubs();
+}
+function subsUpdateLabel(){
+  var el=document.getElementById('subsMonthLabel'); if(!el) return;
+  var parts=subsActiveYM.split('-');
+  el.textContent=SUBS_MONTH_NAMES[parseInt(parts[1])-1]+' '+parts[0];
+}
+
+function subsFromGastos(){
+  // Agrupa por nota todos los gastos con subcat=Subscripcion del mes activo
+  var rows=(allData||[]).filter(function(r){
+    if(r.tipo==='Ingreso') return false;
+    var sub=(r.subcat||'').toLowerCase().trim();
+    if(sub!=='subscripcion'&&sub!=='subscripciones'&&sub!=='suscripcion'&&sub!=='suscripciones') return false;
+    var d=r.date instanceof Date ? r.date.toISOString().slice(0,7)
+        : (typeof r.date==='string' ? r.date.slice(0,7) : '');
+    return d===subsActiveYM;
+  });
+  var groups={};
+  rows.forEach(function(r){
+    var key=(r.nota||'Sin nombre').trim();
+    if(!groups[key]) groups[key]=[];
+    groups[key].push(r);
+  });
+  return groups;
+}
+
+// Para proyección anual: promedio mensual de los últimos 3 meses con datos
+function subsProyAnual(){
+  var meses={};
+  (allData||[]).forEach(function(r){
+    if(r.tipo==='Ingreso') return;
+    var sub=(r.subcat||'').toLowerCase().trim();
+    if(sub!=='subscripcion'&&sub!=='subscripciones'&&sub!=='suscripcion'&&sub!=='suscripciones') return;
+    var ym=r.date instanceof Date ? r.date.toISOString().slice(0,7)
+         : (typeof r.date==='string' ? r.date.slice(0,7) : '');
+    if(!meses[ym]) meses[ym]=0;
+    meses[ym]+=r.monto;
+  });
+  var vals=Object.values(meses);
+  if(!vals.length) return 0;
+  var avg=vals.reduce(function(a,b){return a+b;},0)/vals.length;
+  return avg*12;
+}
+
+function renderSubs(){
+  subsUpdateLabel();
+  var list =document.getElementById('subsList');
+  var empty=document.getElementById('subsEmpty');
+  if(!list) return;
+  list.innerHTML='';
+
+  var groups=subsFromGastos();
+  var keys=Object.keys(groups);
+
+  // KPIs
+  var mesTotal=0;
+  keys.forEach(function(k){ groups[k].forEach(function(p){ mesTotal+=p.monto; }); });
+  var el=document.getElementById('subsMesTotal'); if(el) el.textContent=fmtMXN(mesTotal);
+  var ea=document.getElementById('subsAnualTotal'); if(ea) ea.textContent=fmtMXN(subsProyAnual());
+  var ec=document.getElementById('subsCount'); if(ec) ec.textContent=keys.length;
+
+  if(!keys.length){
+    empty.style.display='block'; list.style.display='none'; return;
+  }
+  empty.style.display='none'; list.style.display='grid';
+
+  keys.sort().forEach(function(nombre){
+    var pagos=groups[nombre];
+    var total=pagos.reduce(function(s,p){return s+p.monto;},0);
+    var ultimo=pagos.slice().sort(function(a,b){return new Date(b.date)-new Date(a.date);})[0];
+    var ultimaFecha=ultimo.date instanceof Date ? ultimo.date.toISOString().slice(0,10)
+                  : (typeof ultimo.date==='string' ? ultimo.date.slice(0,10) : '');
+    var icono=subsIconFor(nombre);
+
+    var card=document.createElement('div');
+    card.className='panel';
+    card.style.cssText='padding:1rem;display:flex;flex-direction:column;gap:.5rem;';
+    card.innerHTML=
+      '<div style="display:flex;align-items:center;gap:.6rem;">'
+        +'<span style="font-size:1.6rem;">'+icono+'</span>'
+        +'<div style="flex:1;min-width:0;">'
+          +'<div style="font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+nombre+'</div>'
+          +'<div style="font-size:.68rem;color:var(--muted);">Último pago: '+ultimaFecha+'</div>'
+        +'</div>'
+        +'<div style="font-size:1.1rem;font-weight:800;color:var(--accent);white-space:nowrap;">'+fmtMXN(total)+'</div>'
+      +'</div>'
+      +(pagos.length>1
+        ?'<div style="font-size:.7rem;color:var(--muted);">'+pagos.length+' cobros este mes</div>'
+        :'');
+    list.appendChild(card);
+  });
+}
 
 /* ══════════════════════════════════════════════════════════
    COCHE MODULE
