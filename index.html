@@ -1650,6 +1650,7 @@ async function initAppData(){
   } finally{ setSyncing(false); }
   renderAhorrosAll();
   buildMonthFilter();
+  initCategoryTrend();
   // Init additional modules
   initServicios();
   initCoche();
@@ -3535,6 +3536,45 @@ function renderSvHistory(groups){
 // Stub — ya no se usa almacenamiento propio
 async function loadServicios(){}
 async function saveServicios(){}
+
+/* ── MIGRACIÓN DE SUBCATEGORÍAS (ejecutar una sola vez) ──
+   Llama desde consola: await migrarSubcats()
+   Muestra progreso y al terminar recarga los datos.
+── */
+const SUBCAT_MAP = {
+  'Subscipciones':   'Subscripcion',
+  'Tarjeta Credito': 'TDC',
+  'Terapias':        'Salud',
+  'Hotel':           'Viaje',
+  'Carro':           'Transporte',
+  'Dylan':           'Cuba',
+  'Danaly':          'Cuba',
+};
+
+async function migrarSubcats(){
+  if(!currentUser){ console.error('No hay usuario autenticado'); return; }
+  const uid = currentUser.uid;
+  const col = db.collection('users').doc(uid).collection('gastos');
+  const snap = await col.get();
+  let total=0, cambiados=0;
+  const batch = db.batch();
+  snap.forEach(function(doc){
+    const data = doc.data();
+    const items = Array.isArray(data.items) ? data.items : [];
+    let modified = false;
+    const newItems = items.map(function(r){
+      const mapped = SUBCAT_MAP[r.subcat];
+      if(mapped){ modified=true; cambiados++; return {...r, subcat: mapped}; }
+      return r;
+    });
+    total += items.length;
+    if(modified) batch.update(doc.ref, {items: newItems});
+  });
+  await batch.commit();
+  console.log('✅ Migración completa. Registros revisados:', total, '| Modificados:', cambiados);
+  showToast('Migración completa: '+cambiados+' registros actualizados');
+  await loadData();
+}
 
 /* ══════════════════════════════════════════════════════════
    CATEGORY TREND MODULE
