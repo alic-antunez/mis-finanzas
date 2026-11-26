@@ -3718,9 +3718,9 @@ function bgtSpentAllMonths(){
 }
 
 function bgtStatus(pct){
-  if(pct >= 100) return {label:'🔴 Excedido', color:'var(--danger)', cls:'over'};
-  if(pct >= 80)  return {label:'⚠️ Vigilar',  color:'var(--accent)', cls:'warn'};
-  return              {label:'✅ Bajo control', color:'var(--accent3)', cls:'ok'};
+  if(pct >= 100) return {label:'Excedido',    color:'var(--danger)', cls:'over'};
+  if(pct >= 80)  return {label:'Vigilar',     color:'var(--accent)', cls:'warn'};
+  return              {label:'Bajo control', color:'var(--accent3)', cls:'ok'};
 }
 
 var BGT_MES_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -3805,19 +3805,6 @@ function renderPresupuesto(){
       return `<td style="padding:.5rem .6rem;text-align:right;font-size:.82rem;color:${color};">${fmt(amt)}</td>`;
     }).join('');
 
-    // bar for current month
-    var barHtml = '';
-    if(lim && pct!==null){
-      var bw = Math.min(pct,100);
-      var bc = pct>=100?'var(--danger)':pct>=80?'var(--accent)':'var(--accent3)';
-      barHtml = `<div style="display:flex;align-items:center;gap:.35rem;">
-        <div style="flex:1;min-width:50px;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;">
-          <div style="width:${bw}%;height:100%;background:${bc};border-radius:3px;"></div>
-        </div>
-        <span style="font-size:.72rem;color:${bc};min-width:28px;">${pct}%</span>
-      </div>`;
-    }
-
     return `<tr style="border-bottom:1px solid var(--border);transition:background .15s;" onmouseover="this.style.background='rgba(255,255,255,.025)'" onmouseout="this.style.background=''">
       <td style="padding:.5rem 1rem;font-weight:500;font-size:.85rem;white-space:nowrap;">${sub}</td>
       <td style="padding:.5rem .7rem;text-align:right;">
@@ -3828,8 +3815,8 @@ function renderPresupuesto(){
       </td>
       ${monthCells}
       <td style="padding:.5rem .7rem;text-align:right;font-size:.82rem;color:var(--muted);">${avg>0?fmt(avg):'—'}</td>
-      <td style="padding:.5rem 1rem;text-align:center;min-width:140px;">
-        ${st ? `<div>${barHtml}<span style="font-size:.72rem;font-weight:600;color:${st.color};">${st.label}</span></div>` : '<span style="font-size:.72rem;color:var(--muted);">Sin límite</span>'}
+      <td style="padding:.5rem 1rem;text-align:center;min-width:100px;">
+        ${st ? `<span style="font-size:.75rem;font-weight:600;color:${st.color};">${st.label}</span>` : '<span style="font-size:.72rem;color:var(--muted);">Sin límite</span>'}
       </td>
     </tr>`;
   }).join('');
@@ -3842,11 +3829,7 @@ function renderPresupuesto(){
   if(!withLimit.length){
     barsPanel.style.display = 'none';
   } else {
-    withLimit.sort(function(a,b){
-      var pA = (curSpent[a]||0)/bgtLimits[a];
-      var pB = (curSpent[b]||0)/bgtLimits[b];
-      return pB-pA;
-    });
+    withLimit.sort(function(a,b){ return a.localeCompare(b,'es'); });
     var barItems = withLimit.map(function(sub){
       var lim = bgtLimits[sub];
       var gas = curSpent[sub]||0;
