@@ -3680,6 +3680,7 @@ async function migrarSubcats(){
    PRESUPUESTO MODULE
 ══════════════════════════════════════════════════════════ */
 var bgtLimits = {}; // { subcat: monto }
+var BGT_EXCLUDED = ['SAT','Gaming','Serv profesional','Salud'];
 
 async function loadBgtLimits(){
   if(!currentUser) return;
@@ -3734,7 +3735,7 @@ function renderPresupuesto(){
   // All subcats: union of subcats with any spending + subcats with limits
   var subSet = new Set(Object.keys(bgtLimits));
   allYMs.forEach(function(ym){ Object.keys(spentAll[ym]).forEach(function(s){ if(s!=='(sin subcat)') subSet.add(s); }); });
-  var allSubs = [...subSet].sort();
+  var allSubs = [...subSet].filter(function(s){ return BGT_EXCLUDED.indexOf(s)===-1; }).sort();
 
   // Current month for status KPIs (latest month in data or today)
   var now = new Date();
@@ -3795,14 +3796,15 @@ function renderPresupuesto(){
     var monthCells = allYMs.map(function(ym, i){
       var amt = monthAmounts[i];
       var isCur = ym===curYM;
-      var color = 'var(--text)';
-      if(isCur && lim){
+      var color = 'var(--muted)';
+      if(amt>0 && lim){
         var p = amt/lim*100;
         color = p>=100?'var(--danger)':p>=80?'var(--accent)':'var(--accent3)';
-      } else if(!isCur && amt>0){
-        color = 'var(--muted)';
+      } else if(amt===0){
+        color = 'var(--border)';
       }
-      return `<td style="padding:.5rem .6rem;text-align:right;font-size:.82rem;color:${color};">${fmt(amt)}</td>`;
+      var fw = isCur ? '700' : '400';
+      return `<td style="padding:.5rem .6rem;text-align:right;font-size:.82rem;color:${color};font-weight:${fw};">${fmt(amt)}</td>`;
     }).join('');
 
     return `<tr style="border-bottom:1px solid var(--border);transition:background .15s;" onmouseover="this.style.background='rgba(255,255,255,.025)'" onmouseout="this.style.background=''">
