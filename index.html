@@ -3322,13 +3322,9 @@ function svMetaFor(nombre){
 function svFromGastos(){
   var rows = (allData||[]).filter(function(r){
     if(r.tipo==='Ingreso') return false;
-    var sub  = (r.subcat||'').toLowerCase().trim();
-    var nota = (r.nota||'').toLowerCase().trim();
-    // Caso principal: subcategoría = "servicio" y la nota dice qué es
-    if(sub==='servicio' || sub==='servicios') return true;
-    // Fallback: la subcategoría ya dice el servicio (agua, luz, etc.)
-    var subOk = Object.keys(SV_META).some(function(k){ return k!=='default' && sub.includes(k); });
-    return subOk;
+    var sub = (r.subcat||'').toLowerCase().trim();
+    // Solo registros con subcategoría explícitamente "Servicio"
+    return sub==='servicio' || sub==='servicios';
   });
 
   // Agrupar por svTipo canónico (nuevo campo), con fallback a nota o subcategoría
