@@ -894,25 +894,26 @@ td input::placeholder{color:var(--border);}
 
   <div class="summary-grid" id="summaryCards"></div>
 
-  <div class="sav-main">
-    <div class="panel" style="min-width:0;overflow:hidden;">
-      <div class="panel-title">Registro Mensual</div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr></tr></thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-      </div>
+  <!-- Registro Mensual — full width -->
+  <div class="panel" style="margin-bottom:1.5rem;">
+    <div class="panel-title">Registro Mensual</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
     </div>
-    <div style="display:flex;flex-direction:column;gap:1.5rem;min-width:0;">
-      <div class="panel">
-        <div class="panel-title">Distribución Actual</div>
-        <div class="fintech-list" id="fintechList"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-title">Evolución Total</div>
-        <div class="chart-area"><canvas id="growthChart"></canvas></div>
-      </div>
+  </div>
+
+  <!-- Distribución + Evolución — igual altura -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem;align-items:stretch;">
+    <div class="panel" style="display:flex;flex-direction:column;">
+      <div class="panel-title">Distribución Actual</div>
+      <div class="fintech-list" id="fintechList" style="flex:1;"></div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;">
+      <div class="panel-title">Evolución Total</div>
+      <div class="chart-area" style="flex:1;min-height:200px;"><canvas id="growthChart"></canvas></div>
     </div>
   </div>
 
