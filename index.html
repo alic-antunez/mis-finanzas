@@ -780,6 +780,13 @@ td input::placeholder{color:var(--border);}
 .tdc-action-btn:hover{background:rgba(255,255,255,.07);color:var(--text);}
 .ghost-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:.3rem .8rem;font-size:.75rem;cursor:pointer;font-family:inherit;transition:all .15s;}
 .ghost-btn:hover{border-color:var(--accent);color:var(--accent);}
+@media screen and (max-width: 600px) {
+  .sidebar, .topbar { position:absolute; }
+  .topbar { left:0; }
+  #appShell { margin-left:0; padding-top:48px; }
+  .container { max-width:90vw; padding:1rem; }
+  .table-wrap { overflow-x:auto; }
+}
 </style>
 </head>
 <body>
