@@ -781,11 +781,50 @@ td input::placeholder{color:var(--border);}
 .ghost-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:.3rem .8rem;font-size:.75rem;cursor:pointer;font-family:inherit;transition:all .15s;}
 .ghost-btn:hover{border-color:var(--accent);color:var(--accent);}
 @media screen and (max-width: 600px) {
-  .sidebar, .topbar { position:absolute; }
-  .topbar { left:0; }
-  #appShell { margin-left:0; padding-top:48px; }
-  .container { max-width:90vw; padding:1rem; }
-  .table-wrap { overflow-x:auto; }
+  .sidebar {
+    position:fixed;
+    left:-200px;
+    transition:left .3s;
+  }
+  .sidebar.open {
+    left:0;
+  }
+  .topbar {
+    left:0;
+    padding:0 1rem;
+    justify-content:space-between;
+  }
+  .topbar-left{display:flex;}
+  .sidebar-toggle{
+    background:var(--surface2);
+    padding:.5rem;
+    border-radius:50%;
+    color:var(--text);
+    display:grid;
+    place-items:center;
+  }
+  #appShell {
+    margin-left:0;
+    padding-top:48px;
+    padding-bottom:2rem;
+  }
+  .container {
+    width:100%;
+    max-width:100%;
+    padding:.5rem 1rem;
+  }
+  .panel{
+    padding:1rem;
+    border-radius:8px;
+  }
+  .sav-main, .gas-main, .gas-bottom{
+    grid-template-columns:1fr;
+  }
+  .table-wrap {
+    overflow-x:auto;
+    margin:0 -1rem;
+    padding:0 1rem;
+  }
 }
 </style>
 </head>
