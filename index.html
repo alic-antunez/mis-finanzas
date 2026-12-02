@@ -794,15 +794,27 @@ td input::placeholder{color:var(--border);}
     padding:0 1rem;
     justify-content:space-between;
   }
-  .topbar-left{display:flex;}
+  .topbar-left{display:flex;align-items:center;}
   .sidebar-toggle{
     background:var(--surface2);
-    padding:.5rem;
-    border-radius:50%;
+    border:1px solid var(--border);
+    padding:.4rem .9rem;
+    border-radius:8px;
     color:var(--text);
-    display:grid;
-    place-items:center;
+    font-family:inherit;
+    font-size:.85rem;
+    font-weight:600;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:.4rem;
+    min-height:36px;
   }
+  .sidebar-backdrop{
+    display:none;position:fixed;inset:0;z-index:150;
+    background:rgba(0,0,0,.55);
+  }
+  .sidebar-backdrop.open{display:block;}
   #appShell {
     margin-left:0;
     padding-top:48px;
@@ -868,7 +880,8 @@ td input::placeholder{color:var(--border);}
 
 
 <!-- ══ SIDEBAR ══ -->
-<div class="sidebar">
+<div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleSidebar(false)"></div>
+<div class="sidebar" id="sidebar">
   <div class="brand">Mis <span>Finanzas</span></div>
   <div class="tabs">
     <button class="tab active" onclick="switchTab('ahorros',this)">💰 Ahorros</button>
@@ -890,7 +903,9 @@ td input::placeholder{color:var(--border);}
 
 <!-- ══ TOPBAR (controls only) ══ -->
 <div class="topbar">
-  <div class="topbar-left"></div>
+  <div class="topbar-left">
+    <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" aria-label="Menú">☰ <span id="sidebarToggleLabel">Menú</span></button>
+  </div>
   <div class="topbar-right">
     <!-- Ahorros controls -->
     <div id="ahCtrl" style="display:flex;align-items:center;gap:.7rem;">
@@ -1849,7 +1864,16 @@ function buildDefaultCatalog(){
 
 
 /* ─── TAB SWITCHER ─── */
+function toggleSidebar(force){
+  var sb=document.getElementById('sidebar'), bd=document.getElementById('sidebarBackdrop');
+  var open = typeof force==='boolean' ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open',open);
+  bd.classList.toggle('open',open);
+}
 function switchTab(name, btn) {
+  toggleSidebar(false);
+  var lbl=document.getElementById('sidebarToggleLabel');
+  if(lbl) lbl.textContent=btn.textContent.trim();
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
